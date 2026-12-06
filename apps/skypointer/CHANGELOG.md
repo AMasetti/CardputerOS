@@ -1,5 +1,8 @@
 # Changelog — Buscador de cielo
 
+## [0.1.3]
+- Icono del launcher.
+
 ## [0.1.2]
 - Arreglo del techo de RAM ejecutable: con el catálogo en el segmento de código la app llegaba a
   83,6 KB de `.text` y el loader cortaba con "not enough executable RAM" (0.1.0 había cargado con
