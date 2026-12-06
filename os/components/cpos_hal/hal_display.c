@@ -38,6 +38,7 @@ static uint16_t s_shadow[LCD_W * LCD_H];
 
 void hal_display_init(void) {}
 void hal_display_brightness(uint8_t v) {}
+void hal_display_sleep(void) {}
 void hal_display_get_orient(int *flip, int *gx, int *gy) { *flip = 1; *gx = 40; *gy = 53; }
 void hal_display_set_orient(int flip, int gx, int gy, int save) {}
 void hal_display_blit(int x, int y, int w, int h, const uint16_t *pix, int stride) {
@@ -123,6 +124,11 @@ void hal_display_init(void) {
     esp_lcd_panel_disp_on_off(s_panel, true);
     hal_display_brightness(160);
     ESP_LOGI(TAG, "ST7789 ready %dx%d", LCD_W, LCD_H);
+}
+
+void hal_display_sleep(void) {
+    hal_display_brightness(0);
+    if (s_panel) esp_lcd_panel_disp_sleep(s_panel, true);
 }
 
 void hal_display_get_orient(int *flip, int *gx, int *gy) { *flip = s_flip; *gx = s_gap_x; *gy = s_gap_y; }

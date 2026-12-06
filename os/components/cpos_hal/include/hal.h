@@ -45,5 +45,12 @@ int hal_sd_mount(void);               /* 0 on success */
 bool hal_sd_ready(void);
 
 int hal_batt_mv(void);
-int hal_batt_pct(void);
+int hal_batt_pct(void);               /* curve + smoothing, see batt_curve.h */
+
+int64_t hal_idle_ms(void);            /* time since the last key (or G0) press */
+void hal_activity(void);              /* count a press as activity */
+bool hal_kbd_any_down(void);
+void hal_kbd_sleep_prepare(void);     /* drain the keyboard controller so its INT line is high */
+void hal_display_sleep(void);         /* panel into sleep mode, backlight off */
+void hal_deep_sleep(void);            /* wake on any key or G0; the OS restarts from the launcher */
 int hal_btn_a(void);

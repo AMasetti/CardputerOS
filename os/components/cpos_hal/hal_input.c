@@ -2,6 +2,7 @@
 #include "hal.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <string.h>
@@ -35,6 +36,7 @@ static const kv_t KEYMAP[4][14] = {
 
 static bool s_down[4][14];
 static uint32_t s_seq;
+static volatile int64_t s_last_act_us; /* last key / G0 press, for the sleep timeout */
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
 i2c_master_bus_handle_t hal_i2c(void) { return s_bus; }
@@ -42,7 +44,32 @@ i2c_master_bus_handle_t hal_i2c(void) { return s_bus; }
 static esp_err_t rd(uint8_t reg, uint8_t *v) { return i2c_master_transmit_receive(s_tca, &reg, 1, v, 1, 50); }
 static esp_err_t wr(uint8_t reg, uint8_t v) { uint8_t b[2] = {reg, v}; return i2c_master_transmit(s_tca, b, 2, 50); }
 
+void hal_activity(void) { s_last_act_us = esp_timer_get_time(); }
+int64_t hal_idle_ms(void) { return (esp_timer_get_time() - s_last_act_us) / 1000; }
+
+bool hal_kbd_any_down(void) {
+    bool any = false;
+    portENTER_CRITICAL(&s_mux);
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 14; c++) any |= s_down[r][c];
+    portEXIT_CRITICAL(&s_mux);
+    return any;
+}
+
+/* drain the TCA8418 event FIFO and clear its interrupt flags: its INT line (GPIO11) must be high when the
+   chip goes to sleep, because a low INT is what wakes it up again */
+void hal_kbd_sleep_prepare(void) {
+    if (!s_ok) return;
+    uint8_t n = 0, dummy;
+    for (int i = 0; i < 32 && rd(TCA_KEY_LCK_EC, &n) == ESP_OK && (n & 0x0F); i++) rd(TCA_KEY_EVENT_A, &dummy);
+    wr(TCA_INT_STAT, 0x1F);
+}
+
 void cpos_hal_init(void) {
+    /* after a deep sleep the backlight pin is still held low: release it */
+    gpio_hold_dis(PIN_LCD_BL);
+    gpio_deep_sleep_hold_dis();
+    s_last_act_us = esp_timer_get_time();
     /* The ADV leaves CS lines of the cap connectors floating; hold them high so the SD bus is clean. */
     static const int highs[] = {3, 4, 5, 6, 13, 15};
     for (unsigned i = 0; i < sizeof(highs) / sizeof(highs[0]); i++) {
@@ -126,6 +153,9 @@ void hal_kbd_get(cpos_kbd_t *o) {
     o->enter = d[2][13];
     o->space = d[3][13];
     o->modifiers = (o->ctrl ? 1 : 0) | (o->shift ? 2 : 0) | (o->alt ? 4 : 0) | (o->opt ? 8 : 0) | (o->fn ? 16 : 0);
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 14; c++)
+            if (d[r][c]) { s_last_act_us = esp_timer_get_time(); r = 4; break; }
     for (int r = 0; r < 4; r++) {
         for (int c = 0; c < 14; c++) {
             if (!d[r][c]) continue;

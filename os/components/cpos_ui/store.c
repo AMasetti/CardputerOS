@@ -349,7 +349,7 @@ static void update_all(const tags_ctx_t *tags, const inst_t *inst, int ni) {
 typedef struct { tags_ctx_t tags; inst_t inst[40]; ui_item_t items[MAX_TAGS + 1]; } store_ctx_t;
 static void store_menu(store_ctx_t *c);
 
-void store_screen(void) {
+static void store_screen_inner(void) {
     if (!hal_sd_ready()) { ui_message("Store", "Insert an SD card first."); return; }
     ui_wait_background_net();
     if (!cpos_wifi_is_connected()) {
@@ -412,4 +412,11 @@ static void store_menu(store_ctx_t *c) {
             install_app(t->name, t->v, 0);
         }
     }
+}
+
+/* downloads and the OS update have no key presses: hold the deep sleep back while the store is open */
+void store_screen(void) {
+    cpos_sleep_inhibit(1);
+    store_screen_inner();
+    cpos_sleep_inhibit(-1);
 }

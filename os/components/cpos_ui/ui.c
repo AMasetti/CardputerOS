@@ -398,10 +398,17 @@ static void display_screen(void) {
     }
 }
 
+static void sleep_labels(ui_item_t *after, ui_item_t *apps) {
+    int m = cpos_sleep_min();
+    if (m) snprintf(after->right, 24, "%d min", m);
+    else snprintf(after->right, 24, "off");
+    snprintf(apps->right, 24, "%s", cpos_sleep_in_apps() ? "on" : "off");
+}
+
 static void system_screen(void) {
     char latest[16] = "";
     const esp_app_desc_t *d = esp_app_get_description();
-    ui_item_t it[11];
+    ui_item_t it[14];
     int n = 0;
     snprintf(it[n].left, 48, "OS version"); snprintf(it[n].right, 24, "%.20s", d->version); it[n].color = 0; n++;
     snprintf(it[n].left, 48, "Free heap"); snprintf(it[n].right, 24, "%u KB", (unsigned)(esp_get_free_heap_size() / 1024)); it[n].color = 0; n++;
@@ -411,11 +418,20 @@ static void system_screen(void) {
     snprintf(it[n].left, 48, "Display setup..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     int tz_item = n;
     snprintf(it[n].left, 48, "Time zone..."); snprintf(it[n].right, 24, "UTC%+d", cpos_time_offset()); it[n].color = C_ACC; n++;
+    int sl_item = n;
+    snprintf(it[n].left, 48, "Sleep after"); it[n].color = C_ACC; n++;
+    int sa_item = n;
+    snprintf(it[n].left, 48, "Sleep in apps"); it[n].color = C_ACC; n++;
+    int sn_item = n;
+    snprintf(it[n].left, 48, "Sleep now"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     int in_item = n;
     snprintf(it[n].left, 48, "Intents..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     snprintf(it[n].left, 48, "Reboot"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
+    sleep_labels(&it[sl_item], &it[sa_item]);
+    int sel = 0;
     for (;;) {
-        int s = ui_menu("System", it, n, 0, NULL);
+        int s = ui_menu("System", it, n, sel, NULL);
+        if (s >= 0) sel = s;
         if (s == 4) {
             char r[48];
             strlcpy(r, store_repo(), sizeof(r));
@@ -431,6 +447,16 @@ static void system_screen(void) {
                 if (h >= -12 && h <= 14) cpos_time_set_offset(h);
             }
             snprintf(it[tz_item].right, 24, "UTC%+d", cpos_time_offset());
+        } else if (s == sl_item) {
+            cpos_sleep_set_min(sp_next(cpos_sleep_min()));
+            sleep_labels(&it[sl_item], &it[sa_item]);
+        } else if (s == sa_item) {
+            cpos_sleep_set_in_apps(!cpos_sleep_in_apps());
+            sleep_labels(&it[sl_item], &it[sa_item]);
+        } else if (s == sn_item) {
+            ui_status("Sleeping...", "press any key to wake");
+            vTaskDelay(pdMS_TO_TICKS(600));
+            cpos_sleep_now();
         } else if (s == in_item) {
             intents_screen();
         } else if (s == n - 1) {
@@ -451,6 +477,7 @@ void cpos_ui_run(void) {
     ui_cv = gfx_create(CPOS_SCREEN_W, CPOS_SCREEN_H, 16);
     cpos_time_set_offset(cpos_time_offset());
     cpos_net_background_connect();
+    cpos_sleep_start();
     char crash[96];
     cpos_boot_check(crash, sizeof(crash));
     if (crash[0]) ui_message("Previous app", crash);

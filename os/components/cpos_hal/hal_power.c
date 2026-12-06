@@ -1,6 +1,8 @@
 #include "hal.h"
 #include "driver/gpio.h"
 #include "sdkconfig.h"
+#include "batt_curve.h"
+#include "esp_timer.h"
 
 #ifdef CONFIG_CPOS_EMULATOR
 /* the emulator has no ADC calibration hardware: report a fixed battery and keep esp_adc out of the image */
@@ -40,16 +42,25 @@ int hal_batt_mv(void) {
 
 #endif
 
+/* The reading is smoothed and mapped with a LiPo curve (batt_curve.h). The UI asks on every redraw, so the
+   ADC is sampled at most every 2 s and the last percentage is returned in between. */
 int hal_batt_pct(void) {
-    float v = (float)hal_batt_mv();
-    float p = (v - 3300.0f) / (4150.0f - 3350.0f) * 100.0f;
-    if (p < 1) p = 1;
-    if (p > 100) p = 100;
-    return (int)p;
+    static batt_state_t st;
+    static int cached = -1;
+    static int64_t last_us;
+    int64_t now = esp_timer_get_time();
+    if (cached >= 0 && now - last_us < 2000000) return cached;
+    last_us = now;
+    cached = batt_update(&st, hal_batt_mv());
+    return cached;
 }
 
 #ifdef CONFIG_CPOS_EMULATOR
 int hal_btn_a(void) { return 0; } /* the emulator reads every pin as low */
 #else
-int hal_btn_a(void) { return gpio_get_level(PIN_BTN_A) == 0; }
+int hal_btn_a(void) {
+    int down = gpio_get_level(PIN_BTN_A) == 0;
+    if (down) hal_activity();
+    return down;
+}
 #endif

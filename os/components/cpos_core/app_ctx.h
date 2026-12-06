@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "loader.h"
 #include "wifi_store.h"
+#include "sleep_policy.h"
 
 #define APP_MAX_FILES 12
 #define APP_MAX_DIRS 4
@@ -94,6 +95,15 @@ int cpos_wifi_load(char *ssid, char *pass);        /* 0 if credentials are store
 const ws_list_t *cpos_wifi_saved(void);            /* remembered networks, see wifi_store.h */
 void cpos_wifi_forget(const char *ssid);
 const char *cpos_wifi_current_ssid(void);
+
+/* deep sleep after inactivity (sleep.c) */
+int cpos_sleep_min(void);                          /* minutes, 0 = never */
+void cpos_sleep_set_min(int minutes);
+int cpos_sleep_in_apps(void);                      /* also sleep while an app is running */
+void cpos_sleep_set_in_apps(int on);
+void cpos_sleep_inhibit(int delta);                /* +1 / -1 around work that has no key presses (downloads, OTA) */
+void cpos_sleep_now(void);
+void cpos_sleep_start(void);                       /* the inactivity watcher task */
 int cpos_wifi_autoconnect(int timeout_ms);
 int cpos_wifi_is_connected(void);
 void cpos_wifi_stop(void);

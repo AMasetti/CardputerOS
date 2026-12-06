@@ -101,6 +101,15 @@ Keys in the OS menus: `;` up, `.` down, `,` left, `/` right, Enter select, `` ` 
 
 You can also copy `.elf` files to `/apps/` on the card yourself.
 
+**Sleep.** In **System > Sleep after** pick 1, 2, 5, 10, 15 or 30 minutes (default: off). After that long without
+touching the keyboard the device goes into deep sleep (display and radios off); any key or the G0 button wakes it, and
+the OS starts again at the launcher. While an app runs the device does **not** sleep, so loggers (wardriving, karting,
+a mesh node) are never cut off; turn on **Sleep in apps** to let it sleep there too (the app is closed first). Downloads
+and OS updates in the store hold the sleep back. **Sleep now** sleeps immediately.
+
+**Battery.** The percentage comes from the cell voltage with a LiPo discharge curve (not a straight line), smoothed so
+it does not jump under WiFi/LoRa load, and it only rises when the battery is really charging.
+
 ## Repository layout
 
 ```
