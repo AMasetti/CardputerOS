@@ -107,8 +107,9 @@ the OS starts again at the launcher. While an app runs the device does **not** s
 a mesh node) are never cut off; turn on **Sleep in apps** to let it sleep there too (the app is closed first). Downloads
 and OS updates in the store hold the sleep back. **Sleep now** sleeps immediately.
 
-**Battery.** The percentage comes from the cell voltage with a LiPo discharge curve (not a straight line), smoothed so
-it does not jump under WiFi/LoRa load, and it only rises when the battery is really charging.
+**Battery.** The percentage uses the same mapping as the stock Cardputer firmware (M5Unified: 0 % at 3.3 V, 100 % at
+4.1 V, ADC on GPIO10), smoothed so it does not jump under WiFi/LoRa load; it only rises when the battery is really
+charging.
 
 ## Repository layout
 

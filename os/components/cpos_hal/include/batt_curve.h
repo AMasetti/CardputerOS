@@ -1,40 +1,21 @@
 /* Battery percentage from the cell voltage: pure logic, no ESP-IDF dependency (host-tested in
    sdk/tests/batt_curve_test.cpp).
 
-   A single LiPo cell is far from linear: it sits around 3.7-3.9 V for most of its charge, so a straight
-   line between "empty" and "full" shows the wrong percentage in the middle of the range. The voltage also
-   sags under load (WiFi/LoRa/audio bursts) and the ADC is noisy, so the raw reading jumps. This module
-   (1) maps voltage to percentage with a piecewise curve, (2) smooths the voltage, and (3) only lets the
-   shown percentage go up when the rise is real (charging), so it does not flicker while discharging. */
+   The mapping is the one the stock Cardputer firmware uses (M5Unified Power_Class, board M5Cardputer/ADV,
+   ADC on GPIO10 with a x2 divider): a straight line from 3300 mV (0 %) to 4100 mV (100 %), where M5Unified
+   computes (mv - 3300) * 100 / (4150 - 3350). Showing the same number as the stock firmware avoids a
+   second, different battery reading on the same device. On top of it the voltage is smoothed (it sags under
+   WiFi/LoRa/audio load and the ADC is noisy) and the shown percentage only rises when the rise is real. */
 #pragma once
 #include <stdint.h>
 
-#define BATT_EMPTY_MV 3300 /* the board browns out below this */
-#define BATT_FULL_MV 4200
+#define BATT_EMPTY_MV 3300 /* 0 %, as in M5Unified */
+#define BATT_FULL_MV 4100  /* 100 %: M5Unified divides by (4150 - 3350) = 800 mV */
 
-typedef struct {
-    int mv;  /* voltage -> percentage table, ascending in both columns */
-    int pct;
-} batt_pt_t;
-
-static const batt_pt_t BATT_CURVE[] = {
-    {3300, 0},  {3500, 5},  {3600, 10}, {3700, 25}, {3750, 35}, {3800, 45}, {3850, 55},
-    {3900, 63}, {3950, 72}, {4000, 80}, {4050, 87}, {4100, 93}, {4150, 98}, {4200, 100},
-};
-#define BATT_CURVE_N ((int)(sizeof(BATT_CURVE) / sizeof(BATT_CURVE[0])))
-
-/* percentage (0..100) for a stable cell voltage, interpolating between table points */
+/* percentage (0..100) for a stable cell voltage */
 static inline int batt_curve_pct(int mv) {
-    if (mv <= BATT_CURVE[0].mv) return 0;
-    if (mv >= BATT_CURVE[BATT_CURVE_N - 1].mv) return 100;
-    for (int i = 1; i < BATT_CURVE_N; i++) {
-        if (mv <= BATT_CURVE[i].mv) {
-            int dm = BATT_CURVE[i].mv - BATT_CURVE[i - 1].mv;
-            int dp = BATT_CURVE[i].pct - BATT_CURVE[i - 1].pct;
-            return BATT_CURVE[i - 1].pct + (mv - BATT_CURVE[i - 1].mv) * dp / dm;
-        }
-    }
-    return 100;
+    int p = (mv - BATT_EMPTY_MV) * 100 / (BATT_FULL_MV - BATT_EMPTY_MV);
+    return p < 0 ? 0 : p > 100 ? 100 : p;
 }
 
 typedef struct {
