@@ -1,3 +1,4 @@
+// RUN: python3 -c "import PIL" 2>/dev/null || { echo "falta Pillow (pip install pillow)"; exit 77; }; python3 apps/robot-control/test/run_sumo_test.py
 // Host harness: drives sumo::Link against the fake drone in run_host_test.py over real sockets.
 // usage: host_test <disc_port> <d2c_port> <out_dir>
 #include "../src/sumo_core.h"

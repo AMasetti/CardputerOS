@@ -51,13 +51,16 @@ def main():
                 print(f"SKIP {t} (sin línea RUN/compilación)"); skips += 1; continue
             out = os.path.join(tmp, re.sub(r"\W", "_", t))
             r = subprocess.run(cmd.replace("$OUT", out), shell=True, capture_output=True, text=True, timeout=300)
-            if r.returncode == 0:
+            if r.returncode == 77:  # convención: dependencia faltante, no es un fallo
+                skips += 1
+                print(f"SKIP {t} ({(r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else 'dependencia faltante'})")
+            elif r.returncode == 0:
                 print(f"PASS {t}")
             else:
                 fails += 1
                 print(f"FAIL {t}")
                 print("\n".join((r.stdout + r.stderr).strip().splitlines()[-15:]))
-    print(f"-- {len(tests)} tests, {fails} fallan, {skips} sin comando")
+    print(f"-- {len(tests)} tests, {fails} fallan, {skips} salteados")
     return 1 if fails else 0
 
 sys.exit(main())
