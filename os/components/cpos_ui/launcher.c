@@ -169,7 +169,7 @@ static void draw_status(void) {
     if (pct > 100) pct = 100;
     gfx_round_rect(ui_cv, 202, 6, 26, 11, 3, C_INK, 0);
     gfx_fill_rect(ui_cv, 228, 9, 2, 5, C_INK);
-    gfx_fill_rect(ui_cv, 204, 8, 22 * pct / 100, 7, pct < 20 ? gfx_rgb(255, 80, 80) : C_ACC);
+    gfx_fill_rect(ui_cv, 204, 8, 22 * pct / 100, 7, hal_batt_charging() ? gfx_rgb(80, 220, 120) : pct < 20 ? gfx_rgb(255, 80, 80) : C_ACC);
 }
 
 static void draw_mods(const cpos_kbd_t *k) {

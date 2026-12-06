@@ -45,6 +45,7 @@ int hal_sd_mount(void);               /* 0 on success */
 bool hal_sd_ready(void);
 
 int hal_batt_mv(void);
+int hal_batt_charging(void);          /* 0 discharging, 1 charging, 2 full (inferred from the voltage) */
 int hal_batt_pct(void);               /* curve + smoothing, see batt_curve.h */
 
 int64_t hal_idle_ms(void);            /* time since the last key (or G0) press */

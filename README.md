@@ -109,7 +109,8 @@ and OS updates in the store hold the sleep back. **Sleep now** sleeps immediatel
 
 **Battery.** The percentage uses the same mapping as the stock Cardputer firmware (M5Unified: 0 % at 3.3 V, 100 % at
 4.1 V, ADC on GPIO10), smoothed so it does not jump under WiFi/LoRa load; it only rises when the battery is really
-charging.
+charging. Charging is inferred from the voltage (the Cardputer has no charge-status line): the battery icon turns
+green and the header shows `+` while charging and `=` when full. It reacts within about 30 s of plugging in USB.
 
 ## Repository layout
 

@@ -34,7 +34,8 @@ void ui_header(const char *title) {
     gfx_set_text_color(ui_cv, C_ACC, 0, 0);
     gfx_draw_string(ui_cv, title, 6, 10);
     char r[40];
-    snprintf(r, sizeof(r), "%s %d%%", cpos_wifi_is_connected() ? "wifi" : "    ", hal_batt_pct());
+    static const char *const chg_mark[] = {"", "+", "="}; /* + charging, = full */
+    snprintf(r, sizeof(r), "%s %s%d%%", cpos_wifi_is_connected() ? "wifi" : "    ", chg_mark[hal_batt_charging() % 3], hal_batt_pct());
     gfx_set_text_datum(ui_cv, 6);
     gfx_set_text_color(ui_cv, cpos_wifi_is_connected() ? C_OK : C_DIM, 0, 0);
     gfx_draw_string(ui_cv, r, 236, 10);
@@ -412,7 +413,7 @@ static void system_screen(void) {
     int n = 0;
     snprintf(it[n].left, 48, "OS version"); snprintf(it[n].right, 24, "%.20s", d->version); it[n].color = 0; n++;
     snprintf(it[n].left, 48, "Free heap"); snprintf(it[n].right, 24, "%u KB", (unsigned)(esp_get_free_heap_size() / 1024)); it[n].color = 0; n++;
-    snprintf(it[n].left, 48, "Battery"); snprintf(it[n].right, 24, "%d mV (%d%%)", hal_batt_mv(), hal_batt_pct()); it[n].color = 0; n++;
+    snprintf(it[n].left, 48, "Battery"); { static const char *const cs[] = {"", " chg", " full"}; snprintf(it[n].right, 24, "%d mV (%d%%)%s", hal_batt_mv(), hal_batt_pct(), cs[hal_batt_charging() % 3]); } it[n].color = 0; n++;
     snprintf(it[n].left, 48, "App repo"); snprintf(it[n].right, 24, "%.22s", store_repo()); it[n].color = 0; n++;
     snprintf(it[n].left, 48, "Change app repo..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     snprintf(it[n].left, 48, "Display setup..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;

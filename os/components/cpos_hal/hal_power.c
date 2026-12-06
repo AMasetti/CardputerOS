@@ -44,8 +44,9 @@ int hal_batt_mv(void) {
 
 /* The reading is smoothed and mapped with a LiPo curve (batt_curve.h). The UI asks on every redraw, so the
    ADC is sampled at most every 2 s and the last percentage is returned in between. */
+static batt_state_t st;
+
 int hal_batt_pct(void) {
-    static batt_state_t st;
     static int cached = -1;
     static int64_t last_us;
     int64_t now = esp_timer_get_time();
@@ -53,6 +54,12 @@ int hal_batt_pct(void) {
     last_us = now;
     cached = batt_update(&st, hal_batt_mv());
     return cached;
+}
+
+/* 0 discharging, 1 charging, 2 full: inferred from the voltage (the Cardputer has no charge-status line) */
+int hal_batt_charging(void) {
+    hal_batt_pct(); /* keeps the state fresh */
+    return st.chg;
 }
 
 #ifdef CONFIG_CPOS_EMULATOR

@@ -46,6 +46,36 @@ int main() {
     int one = batt_update(&o, 3200);
     CHECK(before - one <= BATT_DROP_MAX);
 
+    // charger plugged in: a step of ~150 mV is detected within a few samples; unplugging clears it
+    batt_state_t g = {};
+    for (int i = 0; i < 40; i++) batt_update(&g, 3750);
+    CHECK(g.chg == BATT_DISCHARGING);
+    for (int i = 0; i < 14; i++) batt_update(&g, 3900);
+    CHECK(g.chg == BATT_CHARGING);
+    for (int i = 0; i < 14; i++) batt_update(&g, 3750);
+    CHECK(g.chg == BATT_DISCHARGING);
+
+    // a short load sag and recovery is not a charger
+    batt_state_t n = {};
+    for (int i = 0; i < 40; i++) batt_update(&n, 3800);
+    for (int i = 0; i < 4; i++) batt_update(&n, 3700);
+    for (int i = 0; i < 40; i++) batt_update(&n, 3800);
+    CHECK(n.chg == BATT_DISCHARGING);
+
+    // slow charge (no step): 6 mV/min is caught by the trend window, then full at the top with no more rise
+    batt_state_t t = {};
+    int v = 3700;
+    for (int i = 0; i < 400; i++) { if (i % 20 == 0) v += 4; batt_update(&t, v); }   // ~12 mV per 2 min
+    CHECK(t.chg == BATT_CHARGING);
+    for (int i = 0; i < 400; i++) batt_update(&t, 4160);                              // plateau at the top
+    CHECK(t.chg == BATT_FULL);
+
+    // plain discharge never reports charging
+    batt_state_t q = {};
+    int w = 4000;
+    for (int i = 0; i < 600; i++) { if (i % 40 == 0) w -= 6; batt_update(&q, w); }
+    CHECK(q.chg == BATT_DISCHARGING);
+
     printf(fails ? "batt_curve: %d FAILED\n" : "batt_curve: OK\n", fails);
     return fails ? 1 : 0;
 }
