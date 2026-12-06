@@ -21,7 +21,7 @@ El OS es dueño de todo el hardware; las apps solo hablan con la ABI.
 2. Cambio en `os/` o `sdk/` => subir `os/version.txt`; `abi.h` solo se agrega al final y sube `CPOS_ABI_MINOR`.
 3. Teclas uniformes: `;` `.` `,` `/` navegan, Enter elige, `` ` `` vuelve, Fn+`` ` `` sale (lo maneja el OS). Ver `ui-input.md`.
 4. Lógica pura en `*_core.h` sin dependencias del OS, con host test.
-5. Sin atribución de IA en commits/PRs (hook lo bloquea).
+5. Sin atribución de IA: ni Co-Authored-By, ni trailer `Claude-Session:`/URLs de sesión, ni "Generated with", en commits/PRs/issues/releases (`rules/attribution.md`; hook lo bloquea). Autor siempre AMasetti.
 6. No leer enteros: `catalog.h`, `SGP4.c`, `font_data.c`, `world_ir_codes.h`, `build/` (usar grep).
 
 ## Contexto y handoff

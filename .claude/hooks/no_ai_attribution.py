@@ -33,12 +33,14 @@ PATTERNS = [
     # Claude Code links and session trailers
     re.compile(r"claude\.com/claude-code|claude\.ai/code", re.I),
     re.compile(r"^\s*claude-session:", re.I | re.M),
+    re.compile(r"claude\.ai/(code|chat)/\S*session|\bsession_[0-9A-Za-z]{16,}", re.I),
+    re.compile(r"^\s*(session|claude)[ -]?(id|url|link):\s*\S+", re.I | re.M),
 ]
 
 GUARDED = re.compile(
-    r"\bgit\b[^\n|;&]*\b(commit|commit-tree|tag)\b|\bgh\s+pr\s+(create|edit)\b|\bgh\s+api\b[^\n]*\bpulls\b"
+    r"\bgit\b[^\n|;&]*\b(commit|commit-tree|tag)\b|\bgh\s+(pr|issue)\s+(create|edit|comment)\b|\bgh\s+release\s+(create|edit)\b|\bgh\s+api\b[^\n]*\b(pulls|issues|releases)\b"
 )
-FILE_FLAGS = {"-F", "--file", "--body-file"}
+FILE_FLAGS = {"-F", "--file", "--body-file", "--notes-file"}
 
 
 def find_attribution(text: str):
@@ -61,7 +63,7 @@ def referenced_files(command: str, cwd: str):
         if token in FILE_FLAGS and i + 1 < len(tokens):
             value = tokens[i + 1]
         else:
-            for flag in ("--file=", "--body-file="):
+            for flag in ("--file=", "--body-file=", "--notes-file="):
                 if token.startswith(flag):
                     value = token[len(flag):]
         if value and value != "-":

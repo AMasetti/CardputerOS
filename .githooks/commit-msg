@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec python3 "$(git rev-parse --show-toplevel)/.claude/hooks/no_ai_attribution.py" msg "$1"
