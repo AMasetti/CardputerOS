@@ -8,6 +8,7 @@
 #include "cpos/abi.h"
 #include "gfx.h"
 #include "loader.h"
+#include "wifi_store.h"
 
 #define APP_MAX_FILES 12
 #define APP_MAX_DIRS 4
@@ -84,12 +85,15 @@ const cpos_api_t *cpos_api_get(void);
 void cpos_app_release(app_ctx_t *a);
 
 /* wifi service (shared by the OS UI and apps) */
-typedef struct { char ssid[33]; int8_t rssi; uint8_t open; uint8_t channel; } cpos_scan_t;
+typedef struct { char ssid[33]; int8_t rssi; uint8_t open; uint8_t channel; uint8_t bssid[6]; } cpos_scan_t;
 int cpos_wifi_ensure(void);                        /* start the radio (idempotent); -1 = not enough RAM or driver error */
 int cpos_wifi_scan_blocking(cpos_scan_t *out, int max);
 int cpos_wifi_connect(const char *ssid, const char *pass, int timeout_ms); /* 0 on success */
-void cpos_wifi_save(const char *ssid, const char *pass);
-int cpos_wifi_load(char *ssid, char *pass);        /* 0 if credentials are stored */
+void cpos_wifi_save(const char *ssid, const char *pass); /* remembers it (with the router's BSSID) and makes it the current one */
+int cpos_wifi_load(char *ssid, char *pass);        /* 0 if credentials are stored (the current network) */
+const ws_list_t *cpos_wifi_saved(void);            /* remembered networks, see wifi_store.h */
+void cpos_wifi_forget(const char *ssid);
+const char *cpos_wifi_current_ssid(void);
 int cpos_wifi_autoconnect(int timeout_ms);
 int cpos_wifi_is_connected(void);
 void cpos_wifi_stop(void);

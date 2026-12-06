@@ -30,6 +30,7 @@ void ui_status(const char *l1, const char *l2); /* centered message while workin
 void ui_message(const char *title, const char *text);
 int ui_confirm(const char *title, const char *text);
 int ui_menu(const char *title, ui_item_t *items, int n, int sel, const char *hint);
+int ui_menu_ex(const char *title, ui_item_t *items, int n, int sel, const char *hint, const char *extra, int *key);
 int ui_input(const char *title, char *buf, int max, int secret); /* 1 accepted, 0 cancelled */
 void ui_wait_background_net(void);
 void ui_progress(const char *title, const char *l2, int pct);

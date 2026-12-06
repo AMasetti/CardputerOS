@@ -91,7 +91,7 @@ To build from source instead, see [Build](#build).
 ## First boot
 
 1. Put a FAT32 microSD card in the Cardputer.
-2. Open **+ WiFi**, pick your network and type the password (it is saved).
+2. Open **+ WiFi**, pick your network and type the password. The OS remembers up to 8 networks (with the router's BSSID): next time open **WiFi > Saved networks** and press Enter to switch back, `d` to forget one.
 3. Open **+ App Store**: the OS reads the tags of this repository and offers every app.
    Select one and press Enter: it is downloaded to `/apps/` on the card and shows up in the launcher.
 4. Select an app in the launcher and press Enter. **Fn + `** leaves the running app and returns to the launcher.

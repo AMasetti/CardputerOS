@@ -10,6 +10,7 @@
 #include "lwip/netdb.h"
 #include "esp_sntp.h"
 #include "nvs.h"
+#include "wifi_store.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -134,6 +135,7 @@ int cpos_wifi_scan_blocking(cpos_scan_t *out, int max) {
         out[n].rssi = s_aps[i].rssi;
         out[n].open = s_aps[i].authmode == WIFI_AUTH_OPEN;
         out[n].channel = s_aps[i].primary;
+        memcpy(out[n].bssid, s_aps[i].bssid, 6);
         n++;
     }
     return n;
@@ -161,7 +163,10 @@ int cpos_wifi_connect(const char *ssid, const char *pass, int timeout_ms) {
     return -1;
 }
 
-void cpos_wifi_save(const char *ssid, const char *pass) {
+/* The "current" network (keys ssid/pass) is the one the boot-time background connect joins. The list of
+   remembered networks (blob "nets") lets the user switch back to any of them. Both live in namespace
+   "wifi"; only the UI task writes them. */
+static void save_current(const char *ssid, const char *pass) {
     nvs_handle_t h;
     if (nvs_open("wifi", NVS_READWRITE, &h) != ESP_OK) return;
     nvs_set_str(h, "ssid", ssid);
@@ -180,6 +185,84 @@ int cpos_wifi_load(char *ssid, char *pass) {
     nvs_close(h);
     return rc;
 }
+
+static ws_list_t s_ws;
+static bool s_ws_loaded;
+
+static void ws_persist(void) {
+    nvs_handle_t h;
+    if (nvs_open("wifi", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_blob(h, "nets", &s_ws, sizeof(s_ws));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+/* loads the list once; a network saved before this list existed is carried over */
+const ws_list_t *cpos_wifi_saved(void) {
+    if (s_ws_loaded) return &s_ws;
+    ws_init(&s_ws);
+    nvs_handle_t h;
+    if (nvs_open("wifi", NVS_READONLY, &h) == ESP_OK) {
+        size_t len = sizeof(s_ws);
+        if (nvs_get_blob(h, "nets", &s_ws, &len) != ESP_OK || !ws_valid(&s_ws, len)) ws_init(&s_ws);
+        nvs_close(h);
+    }
+    if (s_ws.n == 0) {
+        char ssid[33], pass[65];
+        if (cpos_wifi_load(ssid, pass) == 0) {
+            ws_upsert(&s_ws, ssid, pass, NULL, 0);
+            ws_persist();
+        }
+    }
+    s_ws_loaded = true;
+    return &s_ws;
+}
+
+/* remembers a network that just connected (or was just joined) and makes it the current one; the router's
+   BSSID and channel are taken from the live connection */
+void cpos_wifi_save(const char *ssid, const char *pass) {
+    save_current(ssid, pass);
+    cpos_wifi_saved();
+    uint8_t bssid[6];
+    const uint8_t *bp = NULL;
+    uint8_t ch = 0;
+#ifndef CONFIG_CPOS_EMULATOR
+    wifi_ap_record_t ap;
+    if (s_inited && esp_wifi_sta_get_ap_info(&ap) == ESP_OK && strcmp((const char *)ap.ssid, ssid) == 0) {
+        memcpy(bssid, ap.bssid, 6);
+        bp = bssid;
+        ch = ap.primary;
+    }
+#endif
+    ws_upsert(&s_ws, ssid, pass, bp, ch);
+    ws_persist();
+}
+
+/* forgets a network; if it was the current one, the most recent remaining network takes its place so the
+   background connect does not rejoin it */
+void cpos_wifi_forget(const char *ssid) {
+    cpos_wifi_saved();
+    int i = ws_find(&s_ws, ssid);
+    if (i < 0) return;
+    ws_remove(&s_ws, i);
+    ws_persist();
+    char cur[33], pass[65];
+    if (cpos_wifi_load(cur, pass) != 0 || strcmp(cur, ssid) != 0) return;
+    nvs_handle_t h;
+    if (nvs_open("wifi", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_erase_key(h, "ssid");
+        nvs_erase_key(h, "pass");
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    if (s_ws.n) {
+        int order[WS_MAX];
+        ws_order(&s_ws, order);
+        save_current(s_ws.e[order[0]].ssid, s_ws.e[order[0]].pass);
+    }
+}
+
+const char *cpos_wifi_current_ssid(void) { return s_cur_ssid; }
 
 int cpos_wifi_autoconnect(int timeout_ms) {
     char ssid[33], pass[65];

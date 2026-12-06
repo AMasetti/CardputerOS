@@ -129,7 +129,14 @@ int ui_confirm(const char *title, const char *text) {
 }
 
 int ui_menu(const char *title, ui_item_t *items, int n, int sel, const char *hint) {
+    return ui_menu_ex(title, items, n, sel, hint, NULL, NULL);
+}
+
+/* like ui_menu, and a key listed in `extra` also returns the highlighted row, with the key in *key
+   (*key is 0 when the row was chosen with Enter) */
+int ui_menu_ex(const char *title, ui_item_t *items, int n, int sel, const char *hint, const char *extra, int *key) {
     const int rows = 6, rh = 17, top = 22;
+    if (key) *key = 0;
     int first = 0;
     if (sel < 0 || sel >= n) sel = 0;
     for (;;) {
@@ -168,32 +175,114 @@ int ui_menu(const char *title, ui_item_t *items, int n, int sel, const char *hin
         else if (k == UI_DOWN && n) sel = (sel + 1) % n;
         else if (k == UI_ENTER && n) return sel;
         else if (k == UI_BACK) return -1;
+        else if (extra && k > 0 && n && strchr(extra, k)) {
+            if (key) *key = k;
+            return sel;
+        }
     }
 }
 
 /* ---- WiFi ------------------------------------------------------------------------------ */
-static void wifi_screen(void) {
-    ui_wait_background_net();
+/* tries a network; on success it is remembered (and becomes the current one) */
+static int wifi_join(const char *ssid, const char *pass) {
+    ui_status("Connecting...", ssid);
+    if (cpos_wifi_connect(ssid, pass, 15000) != 0) return 0;
+    cpos_wifi_save(ssid, pass);
+    return 1;
+}
+
+/* asks for the password and joins; 1 = connected */
+static int wifi_join_with_password(const char *ssid) {
+    char pass[65] = "";
+    if (!ui_input(ssid, pass, sizeof(pass), 0)) return 0;
+    if (wifi_join(ssid, pass)) return 1;
+    ui_message("WiFi", "Could not connect. Check the password.");
+    return 0;
+}
+
+/* networks seen in a scan; the ones remembered join with their stored password. 1 = connected */
+static int wifi_scan_screen(void) {
     ui_status("Scanning...", "WiFi networks");
     static cpos_scan_t aps[20];
     int n = cpos_wifi_scan_blocking(aps, 20);
-    if (n <= 0) { ui_message("WiFi", "No networks found."); return; }
+    if (n <= 0) { ui_message("WiFi", "No networks found."); return 0; }
     static ui_item_t items[20];
+    const ws_list_t *saved = cpos_wifi_saved();
     for (int i = 0; i < n; i++) {
         snprintf(items[i].left, sizeof(items[i].left), "%.30s", aps[i].ssid);
-        snprintf(items[i].right, sizeof(items[i].right), "%s%d", aps[i].open ? "open " : "", aps[i].rssi);
+        snprintf(items[i].right, sizeof(items[i].right), "%s%d", ws_find(saved, aps[i].ssid) >= 0 ? "saved " : aps[i].open ? "open " : "", aps[i].rssi);
         items[i].color = 0;
     }
     int s = ui_menu("WiFi networks", items, n, 0, "enter: connect   `: back");
-    if (s < 0) return;
-    char pass[65] = "";
-    if (!aps[s].open && !ui_input(aps[s].ssid, pass, sizeof(pass), 0)) return;
-    ui_status("Connecting...", aps[s].ssid);
-    if (cpos_wifi_connect(aps[s].ssid, pass, 15000) == 0) {
-        cpos_wifi_save(aps[s].ssid, pass);
-        ui_message("WiFi", "Connected. The network is saved.");
-    } else {
-        ui_message("WiFi", "Could not connect. Check the password.");
+    if (s < 0) return 0;
+    int k = ws_find(cpos_wifi_saved(), aps[s].ssid);
+    if (k >= 0) {
+        char pass[65];
+        strlcpy(pass, cpos_wifi_saved()->e[k].pass, sizeof(pass));
+        if (wifi_join(aps[s].ssid, pass)) { ui_message("WiFi", "Connected."); return 1; }
+        if (!ui_confirm("WiFi", "Could not connect with the saved password. Enter it again?")) return 0;
+        if (!wifi_join_with_password(aps[s].ssid)) return 0;
+        ui_message("WiFi", "Connected. The password was updated.");
+        return 1;
+    }
+    if (aps[s].open) {
+        if (!wifi_join(aps[s].ssid, "")) { ui_message("WiFi", "Could not connect."); return 0; }
+    } else if (!wifi_join_with_password(aps[s].ssid)) {
+        return 0;
+    }
+    ui_message("WiFi", "Connected. The network is saved.");
+    return 1;
+}
+
+/* remembered networks, most recent first; enter joins, d forgets. 1 = connected */
+static int wifi_saved_screen(void) {
+    static ui_item_t items[WS_MAX];
+    int order[WS_MAX];
+    int sel = 0;
+    for (;;) {
+        const ws_list_t *l = cpos_wifi_saved();
+        if (!l->n) { ui_message("WiFi", "No saved networks."); return 0; }
+        ws_order(l, order);
+        for (int i = 0; i < l->n; i++) {
+            const ws_entry_t *e = &l->e[order[i]];
+            snprintf(items[i].left, sizeof(items[i].left), "%.30s", e->ssid);
+            if (e->has_bssid) snprintf(items[i].right, sizeof(items[i].right), "%02x:%02x:%02x", e->bssid[3], e->bssid[4], e->bssid[5]);
+            else items[i].right[0] = 0;
+            items[i].color = (cpos_wifi_is_connected() && !strcmp(cpos_wifi_current_ssid(), e->ssid)) ? C_OK : 0;
+        }
+        int key = 0;
+        int s = ui_menu_ex("Saved networks", items, l->n, sel, "enter: connect  d: forget  `: back", "d", &key);
+        if (s < 0) return 0;
+        sel = s;
+        char ssid[33], pass[65];
+        strlcpy(ssid, l->e[order[s]].ssid, sizeof(ssid));
+        strlcpy(pass, l->e[order[s]].pass, sizeof(pass));
+        if (key == 'd') {
+            if (ui_confirm("Forget network", ssid)) { cpos_wifi_forget(ssid); sel = 0; }
+            continue;
+        }
+        if (wifi_join(ssid, pass)) { ui_message("WiFi", "Connected."); return 1; }
+        if (ui_confirm("WiFi", "Could not connect. Enter the password again?") && wifi_join_with_password(ssid)) {
+            ui_message("WiFi", "Connected. The password was updated.");
+            return 1;
+        }
+    }
+}
+
+static void wifi_screen(void) {
+    ui_wait_background_net();
+    for (;;) {
+        const ws_list_t *l = cpos_wifi_saved();
+        if (!l->n) { wifi_scan_screen(); return; }
+        static ui_item_t top[2];
+        snprintf(top[0].left, sizeof(top[0].left), "Saved networks");
+        snprintf(top[0].right, sizeof(top[0].right), "%d", l->n);
+        snprintf(top[1].left, sizeof(top[1].left), "Scan for networks");
+        top[1].right[0] = 0;
+        top[0].color = top[1].color = 0;
+        int s = ui_menu("WiFi", top, 2, 0, "enter: select   `: back");
+        if (s < 0) return;
+        if ((s == 0 ? wifi_saved_screen() : wifi_scan_screen())) return;
     }
 }
 
