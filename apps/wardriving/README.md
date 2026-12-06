@@ -111,13 +111,34 @@ R nueva       S guardar  H ayuda
 | SD | `GRABANDO` (sesión abierta y el último lote se escribió bien), `RAM` (captura sin guardar: sin SD), `ERROR` (el motivo está en el diagnóstico), `SIN SESION` |
 | BLE / LoRa | `ESCUCHANDO`, `APAGADO`, `ERROR`. En pausa, una radio activada dice `listo` (empieza a escuchar con ENTER). Son radios pasivas: nunca dicen "conectado" |
 | WiFi | `NO DISP` · `ABI 1.8` (ver abajo) |
-| GPS | `FIX` (fix de menos de 3 s), `BUSCANDO` (esperando NMEA o el primer fix), `SIN FIX` (había fix y se perdió), `APAGADO`, `ERROR` (el puerto no abre o pasan 8 s sin NMEA: no hay receptor) |
+| GPS | `FIX` (fix de menos de 3 s), `NMEA 0 SAT` / `NMEA n SAT` (llegan sentencias válidas pero sin fix; bajo techo es normal), `SIN FIX` (había fix y se perdió), `NO NMEA` (8 s sin ninguna sentencia válida, con `probando RX15/RX13` mientras el OS busca el pin), `ESPERANDO` (los primeros 8 s), `APAGADO`, `ERROR` (`gnss_begin()` falló: el puerto no abre) |
 
 `ids` son identidades agregadas y `ev` los eventos recibidos en la sesión (advertisings o paquetes).
 El dashboard no muestra parámetros técnicos: están en el diagnóstico.
 
 La fuente del OS es ASCII, por eso la pantalla dice "Sesion" y "~5m" en lugar de "Sesión" y "±5m". En la
 maqueta de arriba, el punto del encabezado es un círculo dibujado.
+
+### GPS: qué significa cada estado
+
+"0 sat" no es un solo fallo. La app separa lo que ve ella (sentencias NMEA con checksum válido, por
+`gnss.h`) de lo que ve el OS (`lora.diag()` desde ABI minor 6: `gps:datos` si llegó algún `$`, y el pin
+`rx15`/`rx13`). El OS alterna RX15/RX13 cada 3 s dentro de `gnss_read()` hasta ver datos. La app llama
+`gnss_read()` siempre, también con la captura detenida, y nunca escribe al receptor ni cambia el baud.
+
+| Estado | Diagnóstico (motivo) | Qué hacer |
+|---|---|---|
+| `NO NMEA`, OS `sin datos`, `probando RX15/RX13` | `revisar hat/cableado` | no llega ni un byte: el hat no está o no conecta |
+| `NO NMEA`, OS `datos` | `bytes sin NMEA valido` | llegan bytes, pero ninguna sentencia válida (baud o ruido) |
+| `NO NMEA` después de haber tenido NMEA | `NMEA se corto` | el receptor dejó de mandar |
+| `NMEA 0 SAT` | `0 sat: salir al exterior` | el receptor anda, pero no ve satélites. Bajo techo puede no haber fix nunca |
+| `NMEA n SAT` | `cielo abierto` | ve satélites, pero todavía no tiene fix |
+| `SIN FIX` | `fix perdido` | hubo fix y se perdió |
+| `FIX` | `fix fresco` | satélites, HDOP y edad del fix |
+
+El diagnóstico muestra `GNSS puerto abierto/cerrado`, `NMEA SI/NO`, `OS datos/sin datos RX15/RX13`
+(`OS sin diag` en un OS anterior), los satélites, la edad del fix, el HDOP (solo con satélites) y el
+motivo. El timeout de 8 s es `WD_GPS_NMEA_TIMEOUT_MS`.
 
 ## Teclas
 
@@ -135,8 +156,8 @@ maqueta de arriba, el punto del encabezado es un círculo dibujado.
 
 **Ayuda:** una acción por línea. **Diagnóstico:** estado de captura y sesión; BLE `ESCUCHANDO PASIVO`
 con ids, eventos, descartes y última actividad; WiFi `NO DISPONIBLE` (`ABI 1.8 sin monitor pasivo`);
-LoRa `RX` con frecuencia, SF, BW y sync, más ids, eventos, descartes y última actividad; GPS con puerto,
-NMEA, fix, satélites, edad y HDOP; SD con estado, archivo de sesión y motivo; versión de la app.
+LoRa `RX` con frecuencia, SF, BW y sync, más ids, eventos, descartes y última actividad; GPS con puerto, NMEA,
+pin RX15/RX13, satélites, edad, HDOP y motivo (ver "GPS: qué significa cada estado"); SD con estado, archivo de sesión y motivo; versión de la app.
 
 Al salir de la app, la sesión también se cierra limpio.
 
@@ -192,12 +213,12 @@ inventan puntos.
 ≤ 48, nombre ≤ 24 bytes y línea CSV ≤ 320 bytes. Lo que no entra se descarta y se cuenta en pantalla
 (`drop`) y en el JSON.
 
-## Memoria (v0.2.0, `readelf -l dist/wardriving-v0.2.0.elf`)
+## Memoria (v0.2.1, `readelf -l dist/wardriving-v0.2.1.elf`)
 
 | | medido | presupuesto |
 |---|---|---|
-| `.text` (LOAD R E) | 0x6bf4 = 27 636 B | 64 KB |
-| datos (LOAD RW, MemSiz) | 0x3750 = 14 160 B | 18 KB |
+| `.text` (LOAD R E) | 0x7088 = 28 808 B | 64 KB |
+| datos (LOAD RW, MemSiz) | 0x3978 = 14 712 B | 18 KB |
 
 Las tablas y el ring son arrays fijos (sin heap, STL, `String`, excepciones ni RTTI). El ring guarda
 referencias a la tabla, y la identidad y la categoría se recalculan desde la clave.
@@ -227,4 +248,4 @@ ante rotación de MAC. También cubre los límites de tablas, ring, payload, nom
 de un `.part` cortado y la revisión de que el código solo escucha. Los advertisings y paquetes del test
 están armados a mano para ejercitar el parser: la app no simula datos de radio.
 
-No se probó en hardware. La legibilidad de la pantalla 0.2.0 en la Cardputer todavía no está verificada.
+No se probó en hardware. La legibilidad de la pantalla y los estados de GPS de la 0.2.1 todavía no están verificados en la Cardputer.

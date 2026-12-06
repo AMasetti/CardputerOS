@@ -34,10 +34,13 @@ enum WdColor : uint16_t {
 
 enum { WD_RS_OFF = 0, WD_RS_ON, WD_RS_ERROR };                         // estado real de una radio
 enum { WD_CAP_DETENIDA = 0, WD_CAP_PAUSADA, WD_CAP_ACTIVA };
-enum { WD_GPS_APAGADO = 0, WD_GPS_ERROR, WD_GPS_BUSCANDO, WD_GPS_SIN_FIX, WD_GPS_FIX };
+// GPS: cada estado es un fallo distinto; "0 sat" solo no dice nada
+enum { WD_GPS_APAGADO = 0, WD_GPS_ERROR, WD_GPS_ESPERANDO, WD_GPS_NO_NMEA, WD_GPS_NMEA_SIN_FIX, WD_GPS_SIN_FIX, WD_GPS_FIX, WD_GPS_N };
 enum { WD_SD_SIN_SESION = 0, WD_SD_GRABANDO, WD_SD_RAM, WD_SD_ERROR };
 enum { WD_VIEW_DASH = 0, WD_VIEW_HELP, WD_VIEW_DIAG };
-#define WD_GPS_NMEA_TIMEOUT_MS 8000 // puerto abierto y sin NMEA este tiempo: no hay receptor (ERROR)
+#ifndef WD_GPS_NMEA_TIMEOUT_MS
+#define WD_GPS_NMEA_TIMEOUT_MS 8000 // puerto abierto y sin sentencia NMEA válida este tiempo: NO NMEA
+#endif
 #define WD_NO_AGE 0xFFFFFFFFu
 
 struct WdUiRadio {
@@ -58,9 +61,15 @@ struct WdUiIn {
     WdUiRadio ble, lora;
     uint32_t lora_freq_hz = 0, lora_bw_hz = 0;
     uint8_t lora_sf = 0, lora_sync = 0;
-    // GPS
-    bool gps_on = false, gps_port = false, gps_nmea = false, gps_fix = false, gps_had_fix = false;
+    // GPS. "NMEA" = sentencia con checksum válido (gnss.h); los bytes sueltos los ve el OS (os_bytes)
+    bool gps_on = false, gps_port = false, gps_fix = false, gps_had_fix = false;
+    bool gps_nmea_ever = false;      // hubo alguna sentencia válida desde que se prendió
     uint32_t gps_on_ms = 0;          // desde que se prendió
+    uint32_t nmea_age_ms = WD_NO_AGE; // desde la última sentencia válida
+    // lora.diag() del OS (ABI minor >= 6): "... | gps:sin datos rx15"
+    bool os_diag = false;            // false: OS sin diag (fallback a NMEA SI/NO)
+    bool os_bytes = false;           // el OS vio un '$' ("gps:datos")
+    uint8_t os_rx = 0;               // 15 o 13: pin por el que escucha (alterna cada 3 s hasta ver datos); 0 = no se sabe
     uint8_t sats = 0;
     uint16_t acc_dm = 0xFFFF;
     uint16_t hdop10 = 0;
@@ -77,6 +86,7 @@ struct WdUiItem {
     uint8_t kind;
     int16_t x, y, w, h;
     uint16_t fg, bg;
+    bool cut;                 // el texto no entraba y se recortó (el test lo prohíbe)
     char text[WD_UI_COLS + 2];
 };
 
@@ -87,19 +97,74 @@ static const char *wd_ui_capture_txt(uint8_t c) { return c == WD_CAP_ACTIVA ? "A
 static const char *wd_ui_radio_txt(const WdUiRadio &r) { return r.state == WD_RS_ON ? "ESCUCHANDO" : r.state == WD_RS_ERROR ? "ERROR" : "APAGADO"; }
 static uint16_t wd_ui_radio_color(const WdUiRadio &r) { return r.state == WD_RS_ON ? WD_C_GREEN : r.state == WD_RS_ERROR ? WD_C_RED : WD_C_GREY; }
 
-// FIX solo con un fix fresco (WD_FIX_MAX_AGE_MS, ya aplicado en gps_fix); puerto abierto no es fix
+static bool wd_ui_nmea_fresh(const WdUiIn &in) { return in.gps_nmea_ever && in.nmea_age_ms <= WD_GPS_NMEA_TIMEOUT_MS; }
+
+// FIX solo con un fix fresco (WD_FIX_MAX_AGE_MS, ya aplicado en gps_fix); puerto abierto no es fix.
+//   APAGADO     el usuario lo apagó (G)
+//   ERROR       gnss_begin() falló: el puerto no abre
+//   ESPERANDO   puerto abierto hace menos de WD_GPS_NMEA_TIMEOUT_MS, todavía sin NMEA
+//   NO NMEA     puerto abierto y WD_GPS_NMEA_TIMEOUT_MS sin ninguna sentencia válida (nunca o se cortó)
+//   NMEA n SAT  llegan sentencias válidas pero sin fix (n satélites según GGA; normal bajo techo)
+//   SIN FIX     llegan sentencias, hubo fix y se perdió
+//   FIX         posición fresca
 static uint8_t wd_ui_gps(const WdUiIn &in) {
     if (!in.gps_on) return WD_GPS_APAGADO;
     if (!in.gps_port) return WD_GPS_ERROR;
     if (in.gps_fix) return WD_GPS_FIX;
-    if (!in.gps_nmea) return in.gps_on_ms > WD_GPS_NMEA_TIMEOUT_MS ? WD_GPS_ERROR : WD_GPS_BUSCANDO;
-    return in.gps_had_fix ? WD_GPS_SIN_FIX : WD_GPS_BUSCANDO;
+    if (wd_ui_nmea_fresh(in)) return in.gps_had_fix ? WD_GPS_SIN_FIX : WD_GPS_NMEA_SIN_FIX;
+    if (!in.gps_nmea_ever && in.gps_on_ms <= WD_GPS_NMEA_TIMEOUT_MS) return WD_GPS_ESPERANDO;
+    return WD_GPS_NO_NMEA;
 }
-static const char *wd_ui_gps_txt(uint8_t g) {
-    static const char *const T[] = {"APAGADO", "ERROR", "BUSCANDO", "SIN FIX", "FIX"};
-    return T[g < 5 ? g : 1];
+// nombre del estado; el de NMEA lleva los satélites ("NMEA 0 SAT")
+static const char *wd_ui_gps_txt(uint8_t g, uint8_t sats = 0) {
+    static char nm[16];
+    if (g == WD_GPS_NMEA_SIN_FIX) {
+        char *p = nm;
+        memcpy(p, "NMEA ", 5); p += 5;
+        if (sats >= 100) *p++ = (char)('0' + sats / 100);
+        if (sats >= 10) *p++ = (char)('0' + sats / 10 % 10);
+        *p++ = (char)('0' + sats % 10);
+        memcpy(p, " SAT", 5);
+        return nm;
+    }
+    static const char *const T[] = {"APAGADO", "ERROR", "ESPERANDO", "NO NMEA", "NMEA", "SIN FIX", "FIX"};
+    return T[g < WD_GPS_N ? g : 1];
 }
-static uint16_t wd_ui_gps_color(uint8_t g) { return g == WD_GPS_FIX ? WD_C_GREEN : g == WD_GPS_ERROR ? WD_C_RED : g == WD_GPS_APAGADO ? WD_C_GREY : WD_C_YELLOW; }
+static uint16_t wd_ui_gps_color(uint8_t g) {
+    return g == WD_GPS_FIX ? WD_C_GREEN : g == WD_GPS_ERROR || g == WD_GPS_NO_NMEA ? WD_C_RED : g == WD_GPS_APAGADO ? WD_C_GREY : WD_C_YELLOW;
+}
+// motivo corto para el diagnóstico (no promete fix bajo techo)
+static const char *wd_ui_gps_why(const WdUiIn &in, uint8_t g) {
+    switch (g) {
+    case WD_GPS_APAGADO: return "apagado con G";
+    case WD_GPS_ERROR: return "gnss_begin fallo";
+    case WD_GPS_ESPERANDO: return "esperando NMEA";
+    case WD_GPS_NO_NMEA:
+        if (in.gps_nmea_ever) return "NMEA se corto";
+        if (in.os_diag && in.os_bytes) return "bytes sin NMEA valido";
+        return "revisar hat/cableado";
+    case WD_GPS_NMEA_SIN_FIX: return in.sats ? "cielo abierto" : "0 sat: salir al exterior";
+    case WD_GPS_SIN_FIX: return "fix perdido";
+    default: return "fix fresco";
+    }
+}
+
+// Parte GNSS de lora.diag() del OS: "<lora> | gps:off", "... | gps:sin datos rx15", "... | gps:datos rx13".
+// false si no tiene ese formato (otro OS): la UI usa solo lo que ve la app.
+static bool wd_gnss_parse_diag(const char *d, bool &bytes, uint8_t &rx) {
+    bytes = false; rx = 0;
+    if (!d) return false;
+    const char *g = strstr(d, "gps:");
+    if (!g) return false;
+    g += 4;
+    if (!strncmp(g, "off", 3)) return true;
+    if (!strncmp(g, "sin datos", 9)) g += 9;
+    else if (!strncmp(g, "datos", 5)) { bytes = true; g += 5; }
+    else return false;
+    if (!strncmp(g, " rx15", 5)) rx = 15;
+    else if (!strncmp(g, " rx13", 5)) rx = 13;
+    return true;
+}
 
 // GRABANDO = sesión abierta y el último lote escribió bien; RAM = la captura sigue pero no se guarda
 static uint8_t wd_ui_sd(const WdUiIn &in) {
@@ -143,8 +208,9 @@ template <class F> static void wd_ui_text(F &emit, int x, int y, uint16_t fg, co
     it.kind = WD_UI_TEXT; it.x = (int16_t)x; it.y = (int16_t)y; it.fg = fg; it.bg = bg;
     size_t l = strlen(t);
     size_t maxc = (size_t)((WD_UI_W - 2 - x) / WD_UI_CW); // nunca se sale de la pantalla
-    if (l > maxc) l = maxc;
-    if (l > WD_UI_COLS) l = WD_UI_COLS;
+    if (maxc > WD_UI_COLS) maxc = WD_UI_COLS;
+    it.cut = l > maxc;
+    if (it.cut) l = maxc;
     memcpy(it.text, t, l);
     it.text[l] = 0;
     it.w = (int16_t)(l * WD_UI_CW); it.h = WD_UI_CH;
@@ -155,7 +221,7 @@ template <class F> static void wd_ui_right(F &emit, int y, uint16_t fg, const ch
 }
 template <class F> static void wd_ui_rect(F &emit, uint8_t kind, int x, int y, int w, int h, uint16_t c) {
     WdUiItem it;
-    it.kind = kind; it.x = (int16_t)x; it.y = (int16_t)y; it.w = (int16_t)w; it.h = (int16_t)h; it.fg = c; it.bg = c; it.text[0] = 0;
+    it.kind = kind; it.x = (int16_t)x; it.y = (int16_t)y; it.w = (int16_t)w; it.h = (int16_t)h; it.fg = c; it.bg = c; it.cut = false; it.text[0] = 0;
     emit(it);
 }
 
@@ -211,13 +277,14 @@ template <class F> static void wd_ui_dashboard(const WdUiIn &in, F emit) {
     wd_ui_radio_row(emit, 54, "LoRa", in.lora, in.running);
     uint8_t g = wd_ui_gps(in);
     wd_ui_text(emit, 2, 65, WD_C_TEXT, "GPS");
-    wd_ui_text(emit, WD_UI_STATE_X, 65, wd_ui_gps_color(g), wd_ui_gps_txt(g));
-    if (g == WD_GPS_FIX || g == WD_GPS_BUSCANDO || g == WD_GPS_SIN_FIX) {
-        WdUiStr gs;
+    wd_ui_text(emit, WD_UI_STATE_X, 65, wd_ui_gps_color(g), wd_ui_gps_txt(g, in.sats));
+    WdUiStr gs;
+    if (g == WD_GPS_FIX) {
         gs.u(in.sats).s(" sat");
-        if (g == WD_GPS_FIX && in.acc_dm != 0xFFFF) gs.s(" ~").u((in.acc_dm + 5) / 10).s("m");
-        wd_ui_right(emit, 65, g == WD_GPS_FIX ? WD_C_TEXT : WD_C_GREY, gs.b);
-    }
+        if (in.acc_dm != 0xFFFF) gs.s(" ~").u((in.acc_dm + 5) / 10).s("m");
+    } else if (g == WD_GPS_SIN_FIX) gs.u(in.sats).s(" sat");
+    else if ((g == WD_GPS_NO_NMEA || g == WD_GPS_ESPERANDO) && in.os_rx) gs.s(in.os_bytes ? "RX" : "probando RX").u(in.os_rx);
+    if (gs.n) wd_ui_right(emit, 65, g == WD_GPS_FIX ? WD_C_TEXT : WD_C_GREY, gs.b);
     wd_ui_rect(emit, WD_UI_HLINE, 0, 76, WD_UI_W, 1, WD_C_SEP);
 
     // última actividad (o el aviso de la última tecla) y muestras
@@ -251,12 +318,14 @@ template <class F> static void wd_ui_help(const WdUiIn &in, F emit) {
     WdUiStr v;
     v.s("v").s(in.version);
     wd_ui_right(emit, 3, WD_C_GREY, v.b, WD_C_SEP);
-    int y = 18;
+    int y = 16;
     for (auto &l : WD_UI_HELP) {
         wd_ui_text(emit, 4, y, WD_C_CYAN, l[0]);
         wd_ui_text(emit, 4 + 7 * WD_UI_CW, y, WD_C_TEXT, l[1]);
-        y += 12;
+        y += 11;
     }
+    wd_ui_text(emit, 4, 96, WD_C_YELLOW, "NMEA 0 SAT: salir al exterior;");
+    wd_ui_text(emit, 4, 106, WD_C_YELLOW, "NO NMEA: revisar hat/cableado.");
     wd_ui_text(emit, 4, 124, WD_C_GREY, "Solo escucha: no transmite ni conecta");
 }
 
@@ -267,11 +336,11 @@ template <class F> static void wd_ui_radio_diag(F &emit, int &y, const char *lab
     if (r.state == WD_RS_ON) a.s(first);
     else a.s(wd_ui_radio_txt(r));
     wd_ui_text(emit, 2, y, wd_ui_radio_color(r), a.b);
-    y += 10;
+    y += 9;
     if (r.state == WD_RS_ERROR && *r.why) b.s("     ").s(r.why);
     else b.s("     ").cnt(r.ids).s(" ids ").cnt(r.ev).s(" ev desc ").cnt(r.drop).s(" ult ").age(r.last_age_ms);
     wd_ui_text(emit, 2, y, r.state == WD_RS_ERROR ? WD_C_RED : WD_C_CYAN, b.b);
-    y += 10;
+    y += 9;
 }
 
 template <class F> static void wd_ui_diag(const WdUiIn &in, F emit) {
@@ -285,12 +354,12 @@ template <class F> static void wd_ui_diag(const WdUiIn &in, F emit) {
     c.s("CAPTURA ").s(wd_ui_capture_txt(wd_ui_capture(in)));
     if (in.sess_open) c.s("  sesion ").n4(in.sess_no);
     wd_ui_text(emit, 2, y, WD_C_TEXT, c.b);
-    y += 10;
+    y += 9;
     wd_ui_radio_diag(emit, y, "BLE", in.ble, "ESCUCHANDO PASIVO");
     wd_ui_text(emit, 2, y, WD_C_GREY, "WiFi NO DISPONIBLE");
-    y += 10;
+    y += 9;
     wd_ui_text(emit, 2, y, WD_C_GREY, "     ABI 1.8 sin monitor pasivo");
-    y += 10;
+    y += 9;
     WdUiStr lr;
     lr.s("RX ").u(in.lora_freq_hz / 1000000).s(".");
     uint32_t khz = in.lora_freq_hz / 1000 % 1000;
@@ -301,21 +370,32 @@ template <class F> static void wd_ui_diag(const WdUiIn &in, F emit) {
     char sw[3] = {hx[in.lora_sync >> 4], hx[in.lora_sync & 15], 0};
     lr.s(sw);
     wd_ui_radio_diag(emit, y, "LoRa", in.lora, lr.b);
+    // GPS en tres líneas: estado y puerto · NMEA, lo que ve el OS (RX15/RX13) y satélites · edad, hdop y motivo
     uint8_t g = wd_ui_gps(in);
-    WdUiStr g1, g2;
-    g1.s("GPS  ").s(wd_ui_gps_txt(g)).s("  puerto ").s(in.gps_port ? "abierto" : "cerrado").s(" NMEA ").s(in.gps_nmea ? "si" : "no");
+    WdUiStr g1, g2, g3;
+    g1.s("GPS  ").s(wd_ui_gps_txt(g, in.sats)).s("  GNSS puerto ").s(in.gps_port ? "abierto" : "cerrado");
     wd_ui_text(emit, 2, y, wd_ui_gps_color(g), g1.b);
-    y += 10;
-    g2.s("     ").u(in.sats).s(" sat  edad ").age(in.gps_fix ? in.fix_age_ms : WD_NO_AGE);
-    if (in.hdop10) g2.s("  hdop ").u(in.hdop10 / 10).s(".").u(in.hdop10 % 10);
+    y += 9;
+    g2.s("     NMEA ").s(wd_ui_nmea_fresh(in) ? "SI" : "NO");
+    if (!in.os_diag) g2.s("  OS sin diag");
+    else if (in.gps_port) {
+        g2.s(in.os_bytes ? "  OS datos" : "  OS sin datos");
+        if (in.os_rx) g2.s(" RX").u(in.os_rx);
+    }
+    g2.s("  ").u(in.sats).s(" sat");
     wd_ui_text(emit, 2, y, WD_C_CYAN, g2.b);
-    y += 10;
+    y += 9;
+    g3.s("     edad ").age(in.gps_fix ? in.fix_age_ms : WD_NO_AGE);
+    if (in.hdop10 && in.sats && wd_ui_nmea_fresh(in)) g3.s(" hdop ").u(in.hdop10 / 10).s(".").u(in.hdop10 % 10);
+    g3.s("  ").s(wd_ui_gps_why(in, g));
+    wd_ui_text(emit, 2, y, g == WD_GPS_FIX ? WD_C_CYAN : wd_ui_gps_color(g), g3.b);
+    y += 9;
     uint8_t sd = wd_ui_sd(in);
     WdUiStr s1, s2;
     s1.s("SD   ").s(wd_ui_sd_txt(sd));
     if (in.sess_open) s1.s(" session-").n4(in.sess_no).s(".csv.part");
     wd_ui_text(emit, 2, y, wd_ui_sd_color(sd), s1.b);
-    y += 10;
+    y += 9;
     s2.s("     ").s(in.sd_msg);
     wd_ui_text(emit, 2, y, sd == WD_SD_ERROR ? WD_C_RED : WD_C_CYAN, s2.b);
     wd_ui_text(emit, 2, 125, WD_C_CYAN, "H volver");

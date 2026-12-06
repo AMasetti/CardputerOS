@@ -1,5 +1,24 @@
 # Changelog — Wardriving pasivo
 
+## 0.2.1
+- Diagnóstico de GPS real. Antes quedaba en "GPS BUSCANDO 0 sat" sin decir por qué; ahora cada caso tiene
+  su estado:
+  - `APAGADO`: apagado con G.
+  - `ERROR`: `gnss_begin()` falló o el puerto no abre.
+  - `ESPERANDO`: puerto abierto hace menos de 8 s, todavía sin NMEA.
+  - `NO NMEA`: 8 s sin ninguna sentencia NMEA válida (nunca llegó o se cortó), con el pin RX15/RX13 que
+    está probando el OS.
+  - `NMEA 0 SAT` (o `NMEA n SAT`): llegan sentencias válidas pero sin fix. Bajo techo es normal.
+  - `SIN FIX`: había fix y se perdió.
+  - `FIX`: posición fresca, con satélites y precisión.
+- Diagnóstico (H H): puerto GNSS abierto/cerrado, `NMEA SI/NO`, lo que ve el OS (`lora.diag()`,
+  ABI minor ≥ 6: `OS datos/sin datos` y `RX15/RX13`), satélites, edad del fix, HDOP y motivo
+  (`revisar hat/cableado`, `bytes sin NMEA valido`, `NMEA se corto`, `0 sat: salir al exterior`...).
+  Con un OS sin `diag` dice `OS sin diag` y usa solo lo que ve la app.
+- Ayuda: `NMEA 0 SAT: salir al exterior; NO NMEA: revisar hat/cableado.`
+- No se escribe al receptor ni se cambia el baud: el OS sigue alternando RX15/RX13 dentro de `gnss_read()`,
+  que la app llama siempre, también con la captura detenida.
+
 ## 0.2.0
 - Pantalla nueva: la anterior era ilegible en el hardware, con todo apretado en una línea. Ahora hay un
   dashboard con filas separadas, estados en texto y color con significado fijo (como BLE Sentinel):

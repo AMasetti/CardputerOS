@@ -436,7 +436,18 @@ static void draw() {
     in.ble = radioUi(WD_SRC_BLE, S.nble, adv_seen, S.drop_ble, ble_last_ms, now);
     in.lora = radioUi(WD_SRC_LORA, S.nlora, lora_seen, S.drop_lora, lora_last_ms, now);
     in.lora_freq_hz = LORA_CFG.freq_hz; in.lora_bw_hz = LORA_CFG.bw_hz; in.lora_sf = LORA_CFG.sf; in.lora_sync = LORA_CFG.sync_word;
-    in.gps_on = gps_on; in.gps_port = G.up; in.gps_nmea = G.seen; in.gps_fix = g.valid; in.gps_had_fix = gps_had_fix;
+    in.gps_on = gps_on; in.gps_port = G.up; in.gps_fix = g.valid; in.gps_had_fix = gps_had_fix;
+    in.gps_nmea_ever = G.seen; // sentencia NMEA con checksum válido (gnss.h)
+    in.nmea_age_ms = G.seen ? now - G.rx_at : WD_NO_AGE;
+    // Lo que ve el OS del puerto GNSS (minor 6): si llegaron bytes y por qué pin (alterna RX15/RX13 cada 3 s
+    // dentro de gnss_read() hasta ver datos). Solo lectura: no se escribe al receptor ni se cambia el baud.
+    static char osd[200];
+    static uint32_t osd_at = 0;
+    if (cpos_api->abi_minor >= 6 && (!osd_at || now - osd_at >= 500)) {
+        osd_at = now ? now : 1;
+        if (cpos_api->lora.diag(osd, sizeof(osd)) <= 0) osd[0] = 0;
+    }
+    in.os_diag = cpos_api->abi_minor >= 6 && wd_gnss_parse_diag(osd, in.os_bytes, in.os_rx);
     in.gps_on_ms = now - gps_on_at;
     in.sats = G.sats; in.acc_dm = g.acc_dm;
     in.hdop10 = G.hdop > 0 && G.hdop < 99 ? (uint16_t)(G.hdop * 10 + 0.5f) : 0;
