@@ -1,3 +1,4 @@
+// RUN: c++ -std=c++17 apps/robot-control/test/sphero2_test.cpp -o $OUT && $OUT
 #include "../src/sphero2_core.h"
 #include <stdio.h>
 

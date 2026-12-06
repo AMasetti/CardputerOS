@@ -1,0 +1,49 @@
+{
+  "ekoparty-badge": {
+    "ud": "badge: cualquier tecla alterna la vista",
+    "lr": "idem",
+    "ent": "idem",
+    "back": "sin pantallas anidadas"
+  },
+  "ram-probe": {
+    "ud": "diagnóstico sin interacción",
+    "lr": "idem",
+    "ent": "idem",
+    "back": "idem"
+  },
+  "wardriving": {
+    "ud": "dashboard por atajos de letra (b l g r s h), sin listas",
+    "lr": "idem"
+  },
+  "snake": {
+    "back": "juego sin menús: Fn+` sale"
+  },
+  "tetrix": {
+    "back": "juego sin menús: Fn+` sale"
+  },
+  "skypointer": {
+    "ud": "apuntado por IMU; ',' '.' ajustan rumbo (ver README)",
+    "lr": "idem",
+    "back": "sin menús anidados"
+  },
+  "skypointer-lite": {
+    "ud": "idem skypointer",
+    "lr": "idem",
+    "back": "idem"
+  },
+  "meshtastic-ble": {
+    "ud": "sin interfaz: el teléfono es la pantalla",
+    "lr": "idem",
+    "ent": "idem",
+    "back": "idem"
+  },
+  "led-rc": {
+    "back": "pantalla única, sin niveles; Fn+` sale"
+  },
+  "tuner": {
+    "back": "pantalla única, sin niveles; Fn+` sale"
+  },
+  "tv-b-gone": {
+    "lr": "solo `;` `.` para elegir región; `l` repite"
+  }
+}

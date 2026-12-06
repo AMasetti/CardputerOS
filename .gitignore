@@ -10,3 +10,4 @@ __pycache__/
 os/build_qemu/
 os/sdkconfig_qemu_gen*
 release-local/
+os/.cache/

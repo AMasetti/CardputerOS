@@ -1,3 +1,4 @@
+// RUN: O=$(brew --prefix openssl@3 2>/dev/null || echo /usr); c++ -std=c++17 -I$O/include -Iapps/meshtastic/src apps/meshtastic/test/mesh_test.cpp -L$O/lib -lcrypto -o $OUT && $OUT
 // Host test of the Meshtastic core (no hardware):
 //   g++ -std=c++17 -Iapps/meshtastic/src apps/meshtastic/test/mesh_test.cpp -lcrypto -o /tmp/t && /tmp/t
 // With --dump it also prints packets for test/crosscheck.py, which checks them against the

@@ -1,3 +1,4 @@
+// RUN: c++ -std=c++17 apps/robot-control/test/minidrone_test.cpp -o $OUT && $OUT
 #include "../src/minidrone_core.h"
 #include <stdio.h>
 

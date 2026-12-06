@@ -1,3 +1,4 @@
+// RUN: c++ -std=c++17 -Isdk/include -Isdk/shim/include sdk/tests/intent_test.cpp -o $OUT && $OUT
 // Host test for the app-side intent helpers: g++ -std=c++17 -Isdk/include -Isdk/shim/include sdk/tests/intent_test.cpp
 #include <cpos_intent.h>
 #include <stdio.h>
