@@ -1,0 +1,14 @@
+{
+  "name": "skypointer-lite",
+  "displayName": "Buscador de cielo lite",
+  "version": "0.1.0",
+  "description": "Buscador de cielo mínimo: estrellas y el Sol en su posición real según el GPS, la hora UTC y la actitud del equipo (IMU). Sin satélites, aviones, constelaciones ni red.",
+  "perms": [
+    "imu",
+    "gnss"
+  ],
+  "stack": 8192,
+  "include": [
+    "../meshtastic/src"
+  ]
+}
