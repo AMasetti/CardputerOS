@@ -4,6 +4,8 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "hal.h"
+#include "esp_timer.h"
+#include "xip.h"
 #include "esp_heap_caps.h"
 #include <string.h>
 
@@ -12,6 +14,8 @@ static const char *TAG = "runner";
 #define CRASH_MAGIC 0xC5A5C0DEu
 RTC_NOINIT_ATTR static uint32_t s_crash_magic;
 RTC_NOINIT_ATTR static char s_crash_app[24];
+#define XIP_MAGIC 0x58495021u
+RTC_NOINIT_ATTR static uint32_t s_xip_flag; /* the app that was running executes from the flash cache */
 
 void (*cpos_before_app_start)(void);
 
@@ -30,8 +34,14 @@ void cpos_boot_check(char *msg, size_t n) {
     if (crash && s_crash_magic == CRASH_MAGIC && s_crash_app[0]) {
         s_crash_app[sizeof(s_crash_app) - 1] = 0;
         const char *why = r == ESP_RST_PANIC ? "crashed" : "hung";
-        snprintf(msg, n, "%s %s and the system restarted", s_crash_app, why);
+        if (s_xip_flag == XIP_MAGIC) {
+            /* it ran from flash: from now on this app (and, after two, every app) runs from RAM */
+            cpos_xip_note_crash(s_crash_app);
+            snprintf(msg, n, "%s %s from flash; it runs from RAM now", s_crash_app, why);
+        } else
+            snprintf(msg, n, "%s %s and the system restarted", s_crash_app, why);
     }
+    s_xip_flag = 0;
     s_crash_magic = 0;
     s_crash_app[0] = 0;
 }
@@ -41,6 +51,7 @@ int cpos_run_app(const char *path, const char **err) {
     if (!err) err = &e0;
     app_ctx_t *a = heap_caps_calloc(1, sizeof(*a), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!a) { *err = "out of memory"; return -1; }
+    int64_t t_load = esp_timer_get_time();
     cpos_app_header_t hdr;
     const char *herr = NULL;
     if (cpos_read_header(path, &hdr, &herr) == 0 && !(hdr.perms & CPOS_PERM_WIFI)) {
@@ -82,9 +93,12 @@ int cpos_run_app(const char *path, const char **err) {
     a->waiter = xTaskGetCurrentTaskHandle();
 
     s_crash_magic = CRASH_MAGIC;
+    s_xip_flag = a->img.xip ? XIP_MAGIC : 0;
     strlcpy(s_crash_app, a->img.header.name, sizeof(s_crash_app));
+    cpos_xip_note_launch(a->img.header.name, a->img.xip, (unsigned)esp_get_free_heap_size(), (unsigned)((esp_timer_get_time() - t_load) / 1000),
+                         (unsigned)a->img.code_size);
     g_app = a;
-    ESP_LOGI(TAG, "APPMEM %s %s: free=%u int8_largest=%u exec_largest=%u exec_free=%u", a->img.header.name, a->img.header.version, (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_EXEC), (unsigned)heap_caps_get_free_size(MALLOC_CAP_EXEC));
+    ESP_LOGI(TAG, "APPMEM %s %s %s: free=%u int8_largest=%u exec_largest=%u exec_free=%u", a->img.header.name, a->img.header.version, a->img.xip ? "xip" : "ram", (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_EXEC), (unsigned)heap_caps_get_free_size(MALLOC_CAP_EXEC));
     ESP_LOGI(TAG, "start %s (stack %u, free heap %u, largest block %u)", a->img.header.name, (unsigned)stack, (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 
     if (xTaskCreatePinnedToCore(app_task, "app", stack, a, 5, &a->task, 1) != pdPASS) {
@@ -112,6 +126,8 @@ int cpos_run_app(const char *path, const char **err) {
     cpos_app_release(a);
     cpos_unload(&a->img);
     g_app = NULL;
+    if (s_xip_flag == XIP_MAGIC) cpos_xip_note_ok();
+    s_xip_flag = 0;
     s_crash_magic = 0;
     free(a);
     return res;

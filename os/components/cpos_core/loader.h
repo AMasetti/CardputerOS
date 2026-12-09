@@ -17,6 +17,7 @@ typedef struct {
     void *data;
     size_t data_size;
     cpos_app_entry_t entry;
+    int xip;                    /* code runs from the flash cache (xip.c): nothing to free for it */
 } cpos_image_t;
 
 /* Read only the manifest (name, version, abi, permissions) without loading anything. */

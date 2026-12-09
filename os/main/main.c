@@ -7,6 +7,7 @@
 #include "hal.h"
 #include "nvs_flash.h"
 #include "ui.h"
+#include "xip.h"
 #include <dirent.h>
 #include <sys/stat.h>
 #include <string.h>
@@ -186,6 +187,7 @@ void app_main(void) {
         nvs_flash_erase();
         nvs_flash_init();
     }
+    cpos_xip_init(); /* maps the app code cache first, so its address is the same on every boot */
     cpos_hal_init();
     hal_display_init();
     gfx_init();

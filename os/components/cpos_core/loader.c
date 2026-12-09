@@ -15,6 +15,8 @@
  * jump, call or constant load), so only the absolute words above need to know about the parts.
  */
 #include "loader.h"
+#include "elf32.h"
+#include "xip.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_memory_utils.h"
@@ -24,27 +26,6 @@
 #include <string.h>
 
 static const char *TAG = "loader";
-
-#define EI_NIDENT 16
-typedef struct {
-    uint8_t e_ident[EI_NIDENT];
-    uint16_t e_type, e_machine;
-    uint32_t e_version, e_entry, e_phoff, e_shoff, e_flags;
-    uint16_t e_ehsize, e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx;
-} Elf32_Ehdr_t;
-typedef struct {
-    uint32_t p_type, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_flags, p_align;
-} Elf32_Phdr_t;
-typedef struct {
-    uint32_t sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size, sh_link, sh_info, sh_addralign, sh_entsize;
-} Elf32_Shdr_t;
-typedef struct { uint32_t r_offset, r_info; int32_t r_addend; } Elf32_Rela_t;
-
-#define PT_LOAD 1
-#define PF_X 1
-#define SHT_RELA 4
-#define EM_XTENSA 94
-#define R_XTENSA_32 1
 
 static int rd(FILE *f, long off, void *dst, size_t n) {
     if (fseek(f, off, SEEK_SET) != 0) return -1;
@@ -234,7 +215,8 @@ static int alloc_code(FILE *f, const Elf32_Ehdr_t *eh, cpos_image_t *img, const 
 }
 
 void cpos_unload(cpos_image_t *img) {
-    for (int i = 0; i < img->nparts; i++) heap_caps_free(img->part[i]);
+    if (!img->xip)
+        for (int i = 0; i < img->nparts; i++) heap_caps_free(img->part[i]);
     if (img->data) heap_caps_free(img->data);
     memset(img, 0, sizeof(*img));
 }
@@ -277,19 +259,24 @@ int cpos_load(const char *path, cpos_image_t *img, const char **err) {
         if (!img->data) { *err = fail_msg("data", "alloc", img->data_size, 0); goto out; }
     }
     img->code_size = (code_ph.p_memsz + 3) & ~3u;
-    if (alloc_code(f, &eh, img, err)) goto out;
-    img->code = img->part[0];
+    /* code from the flash cache when it can (no RAM for it); otherwise into RAM as always */
+    if (!have_data || cpos_xip_attach(f, &eh, &code_ph, &data_ph, path, img->data, img) != 0) {
+        if (alloc_code(f, &eh, img, err)) goto out;
+        img->code = img->part[0];
+    }
 
     tmp = malloc(1024);
     if (!tmp) { *err = "out of memory"; goto out; }
 
-    /* code: file bytes, then zero the rest */
-    for (int i = 0; i < img->nparts; i++)
-        for (size_t o = 0; o < img->part_off[i + 1] - img->part_off[i]; o += 4) ((volatile uint32_t *)img->part[i])[o / 4] = 0;
-    for (size_t o = 0; o < code_ph.p_filesz; o += 1024) {
-        size_t n = code_ph.p_filesz - o < 1024 ? code_ph.p_filesz - o : 1024;
-        if (rd(f, code_ph.p_offset + o, tmp, n)) { *err = "short read (code)"; goto out; }
-        write_code(img, o, tmp, n);
+    /* code: file bytes, then zero the rest (code in the flash cache is already there, relocated) */
+    if (!img->xip) {
+        for (int i = 0; i < img->nparts; i++)
+            for (size_t o = 0; o < img->part_off[i + 1] - img->part_off[i]; o += 4) ((volatile uint32_t *)img->part[i])[o / 4] = 0;
+        for (size_t o = 0; o < code_ph.p_filesz; o += 1024) {
+            size_t n = code_ph.p_filesz - o < 1024 ? code_ph.p_filesz - o : 1024;
+            if (rd(f, code_ph.p_offset + o, tmp, n)) { *err = "short read (code)"; goto out; }
+            write_code(img, o, tmp, n);
+        }
     }
     if (img->data) {
         for (size_t o = 0; o < data_ph.p_filesz; o += 1024) {
@@ -317,8 +304,10 @@ int cpos_load(const char *path, cpos_image_t *img, const char **err) {
                 if ((r.r_info & 0xFF) != R_XTENSA_32) continue;
                 uint32_t where = r.r_offset;
                 uint32_t *p;
-                if (where >= code_ph.p_vaddr && where + 4 <= code_ph.p_vaddr + code_ph.p_memsz)
+                if (where >= code_ph.p_vaddr && where + 4 <= code_ph.p_vaddr + code_ph.p_memsz) {
+                    if (img->xip) continue; /* already relocated in the flash cache */
                     p = (uint32_t *)code_at(img, where - code_ph.p_vaddr);
+                }
                 else if (img->data && where >= data_ph.p_vaddr && where + 4 <= data_ph.p_vaddr + data_ph.p_memsz)
                     p = (uint32_t *)((uint8_t *)img->data + (where - data_ph.p_vaddr));
                 else continue; /* debug sections etc. */
@@ -346,8 +335,8 @@ int cpos_load(const char *path, cpos_image_t *img, const char **err) {
         *err = "entry point outside code";
         goto out;
     }
-    ESP_LOGI(TAG, "%s v%s: code %uB in %d part(s) data %uB, %u relocs, entry %p", img->header.name, img->header.version,
-             (unsigned)img->code_size, img->nparts, (unsigned)img->data_size, (unsigned)nreloc, img->entry);
+    ESP_LOGI(TAG, "%s v%s: code %uB in %d part(s)%s data %uB, %u relocs, entry %p", img->header.name, img->header.version,
+             (unsigned)img->code_size, img->nparts, img->xip ? " (flash)" : "", (unsigned)img->data_size, (unsigned)nreloc, img->entry);
     rc = 0;
 out:
     free(tmp);

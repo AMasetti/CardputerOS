@@ -409,7 +409,7 @@ static void sleep_labels(ui_item_t *after, ui_item_t *apps) {
 static void system_screen(void) {
     char latest[16] = "";
     const esp_app_desc_t *d = esp_app_get_description();
-    ui_item_t it[14];
+    ui_item_t it[15];
     int n = 0;
     snprintf(it[n].left, 48, "OS version"); snprintf(it[n].right, 24, "%.20s", d->version); it[n].color = 0; n++;
     snprintf(it[n].left, 48, "Free heap"); snprintf(it[n].right, 24, "%u KB", (unsigned)(esp_get_free_heap_size() / 1024)); it[n].color = 0; n++;
@@ -427,6 +427,8 @@ static void system_screen(void) {
     snprintf(it[n].left, 48, "Sleep now"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     int in_item = n;
     snprintf(it[n].left, 48, "Intents..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
+    int xp_item = n;
+    snprintf(it[n].left, 48, "XIP lab..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     snprintf(it[n].left, 48, "Reboot"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     sleep_labels(&it[sl_item], &it[sa_item]);
     int sel = 0;
@@ -460,6 +462,8 @@ static void system_screen(void) {
             cpos_sleep_now();
         } else if (s == in_item) {
             intents_screen();
+        } else if (s == xp_item) {
+            xip_screen();
         } else if (s == n - 1) {
             esp_restart();
         } else if (s < 0) break;
