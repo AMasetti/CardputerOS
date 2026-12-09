@@ -200,6 +200,9 @@ def main():
     # the BLE GATT server arrived in minor 8
     if "ble_srv" in src_text:
         a.abi_minor = max(a.abi_minor, 8)
+    # access point details, ARP, ping and the TCP port check arrived in minor 9
+    if "api->netx" in src_text or "cpos_netx" in src_text or "netx." in src_text:
+        a.abi_minor = max(a.abi_minor, 9)
     # net.resolve and connect("") to the saved network arrived in minor 7
     if "net.resolve" in src_text:
         a.abi_minor = max(a.abi_minor, 7)
@@ -271,6 +274,13 @@ __attribute__((section(".cpos_app"), used)) const cpos_app_header_t cpos_app_hea
     out.mkdir(parents=True, exist_ok=True)
     final = out / f"{name}-v{version}.elf"
     run([strip, "--strip-debug", elf, "-o", final])
+    # optional data blob ("blob": "data/x.bin" in app.json) appended to the .elf after the ELF itself:
+    # [data][u32 length][b"CPBL"]. It is never loaded; the app reads it from its own file on the SD
+    # card (a big lookup table that must not take RAM).
+    if meta.get("blob"):
+        data = (appdir / meta["blob"]).read_bytes()
+        with open(final, "ab") as f:
+            f.write(data + len(data).to_bytes(4, "little") + b"CPBL")
     print(run([size, final]).strip().splitlines()[-1])
     print(f"-> {final} ({final.stat().st_size} bytes)")
 

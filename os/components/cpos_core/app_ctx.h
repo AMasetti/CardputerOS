@@ -57,6 +57,7 @@ void cpos_boot_check(char *msg, size_t n);           /* crash report of the prev
 
 /* services shared with the UI */
 void cpos_net_fill(cpos_net_api_t *n);
+void cpos_netx_fill(cpos_netx_api_t *x);
 void cpos_audio_fill(cpos_audio_api_t *a);
 void cpos_ble_fill(cpos_ble_api_t *a, cpos_crypto_api_t *c);
 void cpos_ble_srv_fill(cpos_ble_srv_api_t *a);

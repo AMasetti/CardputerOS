@@ -57,6 +57,7 @@ Install any of these from the on-device store (or copy the `.elf` to `/apps/` on
 | [`mp3-player`](apps/mp3-player) | iPod-style MP3 player with artists, albums, playlists and cover art |
 | [`shell-rc`](apps/shell-rc) | BLE control for Shell Motorsport cars |
 | [`wiz-rc`](apps/wiz-rc) | WiFi (UDP) remote for WiZ smart lights |
+| [`net-scan`](apps/net-scan) | WiFi / LAN scanner: access points (BSSID, vendor, security, PHY), your network, hosts (MAC, vendor, ports) |
 | [`led-rc`](apps/led-rc) | Infrared remote for generic RGB LED strips (24 and 44 key remotes) |
 | [`tv-b-gone`](apps/tv-b-gone) | Turns TVs off over infrared |
 | [`tuner`](apps/tuner) | Microphone tuner with cents meter and guitar/bass tunings |

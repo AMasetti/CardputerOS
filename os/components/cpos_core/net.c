@@ -4,6 +4,10 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
+#include "lwip/etharp.h"
+#include "lwip/netif.h"
+#include "lwip/tcpip.h"
 #include "esp_wifi.h"
 #include "freertos/event_groups.h"
 #include "lwip/sockets.h"
@@ -11,6 +15,7 @@
 #include "esp_sntp.h"
 #include "nvs.h"
 #include "wifi_store.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -27,7 +32,7 @@ static int s_want;                /* a connect attempt is in progress */
 static char s_cur_ssid[33];
 static uint32_t s_ip;
 static uint32_t s_mask;
-static wifi_ap_record_t s_aps[24];
+static wifi_ap_record_t s_aps[32];
 static int s_ap_count = -1;
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
@@ -46,7 +51,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
                 }
                 break;
             case WIFI_EVENT_SCAN_DONE: {
-                uint16_t n = 24;
+                uint16_t n = 32;
                 if (esp_wifi_scan_get_ap_records(&n, s_aps) != ESP_OK) n = 0;
                 s_ap_count = n;
                 xEventGroupSetBits(s_ev, EV_SCAN);
@@ -455,6 +460,268 @@ void cpos_net_fill(cpos_net_api_t *n) {
     n->ip = n_ip; n->broadcast_ip = n_bcast; n->rssi = n_rssi; n->ssid = n_ssid; n->set_sleep = n_sleep;
     n->socket = n_socket; n->bind = n_bind; n->sendto = n_sendto; n->recvfrom = n_recvfrom;
     n->setsockopt = n_setsockopt; n->fcntl = n_fcntl; n->close = n_close;
+}
+
+/* ---- network details, host discovery and probes (ABI minor 9) ----------------------------- */
+static void ap_fill(cpos_ap_info_t *o, const wifi_ap_record_t *r) {
+    memset(o, 0, sizeof(*o));
+    strlcpy(o->ssid, (const char *)r->ssid, sizeof(o->ssid));
+    memcpy(o->bssid, r->bssid, 6);
+    o->rssi = r->rssi;
+    o->channel = r->primary;
+    o->second = (uint8_t)r->second;
+    o->authmode = (uint8_t)r->authmode;
+    o->pairwise = (uint8_t)r->pairwise_cipher;
+    o->group = (uint8_t)r->group_cipher;
+    o->flags = (r->phy_11b ? 1 : 0) | (r->phy_11g ? 2 : 0) | (r->phy_11n ? 4 : 0) | (r->phy_lr ? 8 : 0) | (r->wps ? 16 : 0);
+    memcpy(o->country, r->country.cc, 2);
+    o->country[2] = 0;
+    if (o->country[0] < 'A' || o->country[0] > 'Z') o->country[0] = 0;
+}
+
+static int nx_scan_info(int i, cpos_ap_info_t *o) {
+    if (!cpos_has_perm(CPOS_PERM_WIFI) || !o || i < 0 || i >= s_ap_count) return -1;
+    ap_fill(o, &s_aps[i]);
+    return 0;
+}
+
+static esp_netif_t *sta_if(void) { return esp_netif_get_handle_from_ifkey("WIFI_STA_DEF"); }
+
+static int nx_info(cpos_net_info_t *o) {
+    NEED_WIFI(-1);
+    if (!o) return -1;
+    memset(o, 0, sizeof(*o));
+#ifdef CONFIG_CPOS_EMULATOR
+    strcpy(o->ap.ssid, "HomeWifi"); memcpy(o->ap.bssid, (uint8_t[]){0xF4, 0xF2, 0x6D, 0x11, 0x22, 0x33}, 6);
+    o->ap.rssi = -55; o->ap.channel = 6; o->ap.authmode = 3; o->ap.pairwise = 4; o->ap.group = 4; o->ap.flags = 7;
+    o->ip = 0x6401A8C0; o->mask = 0x00FFFFFF; o->gw = 0x0101A8C0; o->dns1 = o->gw; o->dns2 = 0x08080808;
+    memcpy(o->mac, (uint8_t[]){0x7C, 0xDF, 0xA1, 0x00, 0x00, 0x01}, 6); strcpy(o->hostname, "espressif");
+    return 0;
+#endif
+    if (!s_inited || s_status != 3) return -1;
+    wifi_ap_record_t r;
+    if (esp_wifi_sta_get_ap_info(&r) == ESP_OK) ap_fill(&o->ap, &r);
+    esp_netif_t *e = sta_if();
+    esp_netif_ip_info_t ii;
+    if (!e || esp_netif_get_ip_info(e, &ii) != ESP_OK) return -1;
+    o->ip = ii.ip.addr; o->mask = ii.netmask.addr; o->gw = ii.gw.addr;
+    esp_netif_dns_info_t d;
+    if (esp_netif_get_dns_info(e, ESP_NETIF_DNS_MAIN, &d) == ESP_OK) o->dns1 = d.ip.u_addr.ip4.addr;
+    if (esp_netif_get_dns_info(e, ESP_NETIF_DNS_BACKUP, &d) == ESP_OK) o->dns2 = d.ip.u_addr.ip4.addr;
+    esp_wifi_get_mac(WIFI_IF_STA, o->mac);
+    const char *h = NULL;
+    if (esp_netif_get_hostname(e, &h) == ESP_OK && h) strlcpy(o->hostname, h, sizeof(o->hostname));
+    return 0;
+}
+
+static struct netif *sta_netif(void) {
+    esp_netif_t *e = sta_if();
+    return e ? (struct netif *)esp_netif_get_netif_impl(e) : NULL;
+}
+
+static int nx_arp_request(uint32_t ip) {
+    NEED_WIFI(-1);
+#ifdef CONFIG_CPOS_EMULATOR
+    return 0;
+#endif
+    struct netif *nif = sta_netif();
+    if (!nif || !ip || s_status != 3) return -1;
+    ip4_addr_t a;
+    a.addr = ip;
+    LOCK_TCPIP_CORE();
+    err_t e = etharp_request(nif, &a);
+    UNLOCK_TCPIP_CORE();
+    return e == ERR_OK ? 0 : -1;
+}
+
+static int nx_arp_lookup(uint32_t ip, uint8_t mac[6]) {
+    NEED_WIFI(-1);
+#ifdef CONFIG_CPOS_EMULATOR
+    if ((ip >> 24) == 1 || (ip >> 24) == 20 || (ip >> 24) == 42) { /* last octet 1, 20, 42 answer */
+        uint8_t m[6] = {0xF4, 0xF2, 0x6D, 0x00, 0x00, (uint8_t)(ip >> 24)};
+        memcpy(mac, m, 6);
+        return 0;
+    }
+    return -1;
+#endif
+    if (!mac || !ip) return -1;
+    int rc = -1;
+    LOCK_TCPIP_CORE();
+    for (size_t i = 0; i < ARP_TABLE_SIZE; i++) {
+        ip4_addr_t *ipa;
+        struct netif *nif;
+        struct eth_addr *eth;
+        if (etharp_get_entry(i, &ipa, &nif, &eth) && ipa->addr == ip) {
+            memcpy(mac, eth->addr, 6);
+            rc = 0;
+            break;
+        }
+    }
+    UNLOCK_TCPIP_CORE();
+    return rc;
+}
+
+static uint16_t icmp_sum(const uint8_t *p, int n) {
+    uint32_t s = 0;
+    for (int i = 0; i + 1 < n; i += 2) s += (p[i] << 8) | p[i + 1];
+    if (n & 1) s += p[n - 1] << 8;
+    while (s >> 16) s = (s & 0xFFFF) + (s >> 16);
+    return (uint16_t)~s;
+}
+
+static int nx_ping(uint32_t ip, uint32_t timeout_ms) {
+    NEED_WIFI(-1);
+#ifdef CONFIG_CPOS_EMULATOR
+    return (ip >> 24) == 1 || (ip >> 24) == 20 || (ip >> 24) == 42 ? 2300 : -1;
+#endif
+    if (!ip || !cpos_wifi_is_connected()) return -1;
+    int s = lwip_socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+    if (s < 0) return -1;
+    static uint16_t seq;
+    uint8_t pkt[8 + 16];
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 8; /* echo request */
+    pkt[4] = 0xC9; pkt[5] = 0x05; /* id */
+    seq++;
+    pkt[6] = seq >> 8; pkt[7] = seq & 0xFF;
+    for (int i = 8; i < (int)sizeof(pkt); i++) pkt[i] = 'a' + (i & 15);
+    uint16_t c = icmp_sum(pkt, sizeof(pkt));
+    pkt[2] = c >> 8; pkt[3] = c & 0xFF;
+    struct sockaddr_in to = {.sin_len = sizeof(to), .sin_family = AF_INET};
+    to.sin_addr.s_addr = ip;
+    int64_t t0 = esp_timer_get_time(), end = t0 + (int64_t)timeout_ms * 1000;
+    int rc = -1;
+    if (lwip_sendto(s, pkt, sizeof(pkt), 0, (struct sockaddr *)&to, sizeof(to)) == (int)sizeof(pkt)) {
+        for (;;) {
+            int64_t left = end - esp_timer_get_time();
+            if (left <= 0 || (g_app && g_app->exit_req)) break;
+            struct timeval tv = {.tv_sec = left / 1000000, .tv_usec = left % 1000000};
+            lwip_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+            uint8_t buf[96];
+            struct sockaddr_in from;
+            socklen_t fl = sizeof(from);
+            int n = lwip_recvfrom(s, buf, sizeof(buf), 0, (struct sockaddr *)&from, &fl);
+            if (n < 28) { if (n < 0) break; continue; }
+            int ihl = (buf[0] & 0x0F) * 4;
+            if (from.sin_addr.s_addr == ip && n >= ihl + 8 && buf[ihl] == 0 && buf[ihl + 4] == 0xC9 && buf[ihl + 5] == 0x05 &&
+                buf[ihl + 6] == (seq >> 8) && buf[ihl + 7] == (seq & 0xFF)) {
+                rc = (int)(esp_timer_get_time() - t0);
+                break;
+            }
+        }
+    }
+    lwip_close(s);
+    return rc;
+}
+
+/* non-blocking connect to ip:port; fd or -1. */
+static int tcp_start(uint32_t ip, uint16_t port) {
+    int fd = lwip_socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    lwip_fcntl(fd, F_SETFL, lwip_fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+    struct sockaddr_in a = {.sin_len = sizeof(a), .sin_family = AF_INET, .sin_port = lwip_htons(port)};
+    a.sin_addr.s_addr = ip;
+    if (lwip_connect(fd, (struct sockaddr *)&a, sizeof(a)) != 0 && errno != EINPROGRESS) { lwip_close(fd); return -1; }
+    return fd;
+}
+
+/* 1 open, 2 refused, 0 still undecided */
+static int tcp_state(int fd) {
+    int err = 0;
+    socklen_t l = sizeof(err);
+    if (lwip_getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &l) != 0) return 2;
+    if (err == 0) return 1;
+    return 2;
+}
+
+static int nx_tcp_scan(uint32_t ip, const uint16_t *ports, int n, uint8_t *state, uint32_t timeout_ms) {
+    NEED_WIFI(-1);
+    if (!ip || !ports || !state || n <= 0 || n > 32) return -1;
+    memset(state, 0, n);
+#ifdef CONFIG_CPOS_EMULATOR
+    for (int i = 0; i < n; i++) state[i] = ports[i] == 80 || ports[i] == 443 ? 1 : 2;
+    return 0;
+#endif
+    if (!cpos_wifi_is_connected()) return -1;
+    for (int base = 0; base < n; base += 5) {
+        int fds[5], idx[5], cnt = 0;
+        for (int j = base; j < n && cnt < 5; j++) {
+            int fd = tcp_start(ip, ports[j]);
+            if (fd < 0) { state[j] = 2; continue; }
+            fds[cnt] = fd; idx[cnt] = j; cnt++;
+        }
+        int64_t end = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+        int left = cnt;
+        while (left > 0 && esp_timer_get_time() < end && !(g_app && g_app->exit_req)) {
+            fd_set wr;
+            FD_ZERO(&wr);
+            int maxfd = -1;
+            for (int k = 0; k < cnt; k++)
+                if (fds[k] >= 0) { FD_SET(fds[k], &wr); if (fds[k] > maxfd) maxfd = fds[k]; }
+            struct timeval tv = {.tv_sec = 0, .tv_usec = 40000};
+            if (lwip_select(maxfd + 1, NULL, &wr, NULL, &tv) <= 0) continue;
+            for (int k = 0; k < cnt; k++)
+                if (fds[k] >= 0 && FD_ISSET(fds[k], &wr)) {
+                    state[idx[k]] = tcp_state(fds[k]);
+                    lwip_close(fds[k]);
+                    fds[k] = -1;
+                    left--;
+                }
+        }
+        for (int k = 0; k < cnt; k++)
+            if (fds[k] >= 0) lwip_close(fds[k]);
+        if (g_app && g_app->exit_req) break;
+    }
+    return 0;
+}
+
+static int nx_tcp_banner(uint32_t ip, uint16_t port, const char *send, char *out, size_t n, uint32_t timeout_ms) {
+    NEED_WIFI(-1);
+    if (!ip || !out || n < 2) return -1;
+    out[0] = 0;
+#ifdef CONFIG_CPOS_EMULATOR
+    snprintf(out, n, "HTTP/1.0 200 OK\r\nServer: emu-httpd/1.0\r\n\r\n<title>Router</title>");
+    return (int)strlen(out);
+#endif
+    if (!cpos_wifi_is_connected()) return -1;
+    int fd = tcp_start(ip, port);
+    if (fd < 0) return -1;
+    int64_t end = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+    int got = -1;
+    for (;;) { /* wait for the connection */
+        int64_t left = end - esp_timer_get_time();
+        if (left <= 0 || (g_app && g_app->exit_req)) goto done;
+        fd_set wr;
+        FD_ZERO(&wr);
+        FD_SET(fd, &wr);
+        struct timeval tv = {.tv_sec = left / 1000000, .tv_usec = left % 1000000};
+        if (lwip_select(fd + 1, NULL, &wr, NULL, &tv) > 0) break;
+    }
+    if (tcp_state(fd) != 1) goto done;
+    got = 0;
+    if (send && send[0]) lwip_send(fd, send, strlen(send), 0);
+    for (;;) { /* first bytes the host sends */
+        int64_t left = end - esp_timer_get_time();
+        if (left <= 0 || (g_app && g_app->exit_req)) break;
+        fd_set rd;
+        FD_ZERO(&rd);
+        FD_SET(fd, &rd);
+        struct timeval tv = {.tv_sec = left / 1000000, .tv_usec = left % 1000000};
+        if (lwip_select(fd + 1, &rd, NULL, NULL, &tv) <= 0) break;
+        int r = lwip_recv(fd, out + got, n - 1 - got, 0);
+        if (r <= 0) break;
+        got += r;
+        if ((size_t)got >= n - 1) break;
+    }
+    out[got] = 0;
+done:
+    lwip_close(fd);
+    return got;
+}
+
+void cpos_netx_fill(cpos_netx_api_t *x) {
+    x->scan_info = nx_scan_info; x->info = nx_info; x->arp_request = nx_arp_request; x->arp_lookup = nx_arp_lookup;
+    x->ping = nx_ping; x->tcp_scan = nx_tcp_scan; x->tcp_banner = nx_tcp_banner;
 }
 
 void cpos_app_cleanup_net(app_ctx_t *a) {

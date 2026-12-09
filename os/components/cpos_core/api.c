@@ -301,6 +301,7 @@ const cpos_api_t *cpos_api_get(void) {
         cpos_rtos_fill(&s_api_rw.rtos);
         cpos_media_fill(&s_api_rw.media);
         cpos_intent_fill(&s_api_rw.intent);
+        cpos_netx_fill(&s_api_rw.netx);
         cpos_lora_fill(&s_api_rw.lora);
         extern void cpos_gpio_fill(cpos_gpio_api_t *);
         cpos_gpio_fill(&s_api_rw.gpio);

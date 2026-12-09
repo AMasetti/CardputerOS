@@ -25,6 +25,8 @@ def L(x0, y0, x1, y1, t, cut=False): return (LINE, cut, x0, y0, x1, y1, t)
 
 
 GLYPHS = {
+    "net-scan": [  # wifi waves over a dot
+        A(50, 74, 14, 20, 225, 315), A(50, 74, 28, 34, 225, 315), A(50, 74, 42, 48, 225, 315), C(50, 74, 6)],
     "robot-control": [  # droid head
         R(24, 38, 52, 38, 12), R(17, 49, 7, 16, 3), R(76, 49, 7, 16, 3),
         L(50, 38, 50, 26, 4), C(50, 23, 5),

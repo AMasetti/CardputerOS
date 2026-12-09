@@ -26,7 +26,7 @@ extern "C" {
 #endif
 
 #define CPOS_ABI_MAJOR 1
-#define CPOS_ABI_MINOR 8
+#define CPOS_ABI_MINOR 9
 
 /* ---- permissions (declared in the app header) ----------------------------- */
 #define CPOS_PERM_SD        (1u << 0)
@@ -378,6 +378,45 @@ typedef struct {
     uintptr_t reserved[4];
 } cpos_ble_srv_api_t;
 
+/* ---- network details, host discovery and probes (minor 9) ----------------------
+ * What a scanner needs and the plain socket table cannot give: the full record of an access point
+ * (BSSID, security, ciphers, PHY modes), the details of the network we are on, the ARP table of the
+ * LAN, ICMP echo and a parallel TCP port check. Everything needs the wifi permission and a connected
+ * station for the LAN calls; all of them block for at most the timeout given. Addresses are IPv4 in
+ * network order, MACs are 6 bytes in the usual order. */
+typedef struct {
+    char ssid[33];
+    uint8_t bssid[6];
+    int8_t rssi;
+    uint8_t channel;
+    uint8_t second;    /* secondary channel: 0 none, 1 above, 2 below */
+    uint8_t authmode;  /* ESP-IDF wifi_auth_mode_t: 0 open, 1 WEP, 2 WPA, 3 WPA2, 4 WPA/WPA2, 5 WPA2-Enterprise, 6 WPA3, 7 WPA2/WPA3, 8 WAPI, 9 OWE, ... */
+    uint8_t pairwise;  /* wifi_cipher_type_t: 0 none, 1 WEP40, 2 WEP104, 3 TKIP, 4 CCMP, 5 TKIP+CCMP, 6 AES-CMAC, 7 SMS4, 8 GCMP, 9 GCMP256, ... */
+    uint8_t group;
+    uint8_t flags;     /* bit0 802.11b, bit1 802.11g, bit2 802.11n, bit3 LR, bit4 WPS */
+    char country[3];   /* country code the AP announces, empty when none */
+} cpos_ap_info_t;
+
+typedef struct {
+    cpos_ap_info_t ap; /* the access point we are connected to, as the radio sees it */
+    uint32_t ip, mask, gw, dns1, dns2;
+    uint8_t mac[6];    /* this device's station MAC */
+    char hostname[32];
+} cpos_net_info_t;
+
+typedef struct {
+    int (*scan_info)(int i, cpos_ap_info_t *out);   /* full record of scan result i (same list as net.scan_get); 0 ok */
+    int (*info)(cpos_net_info_t *out);              /* details of the network we are connected to; 0 ok, -1 not connected */
+    int (*arp_request)(uint32_t ip);                /* send an ARP who-has; 0 sent. The answer lands in the OS neighbour table */
+    int (*arp_lookup)(uint32_t ip, uint8_t mac[6]); /* 0 and the MAC when the table holds ip (it keeps only ~10 entries: read soon) */
+    int (*ping)(uint32_t ip, uint32_t timeout_ms);  /* ICMP echo; round trip in microseconds, -1 no answer or no raw sockets */
+    /* checks n (<= 32) TCP ports of one host in parallel: state[i] = 1 open, 2 closed (refused), 0 no answer in time; returns 0 */
+    int (*tcp_scan)(uint32_t ip, const uint16_t *ports, int n, uint8_t *state, uint32_t timeout_ms);
+    /* connects, optionally sends a string, reads up to n-1 bytes (NUL terminated); bytes read, or < 0 when it cannot connect */
+    int (*tcp_banner)(uint32_t ip, uint16_t port, const char *send, char *out, size_t n, uint32_t timeout_ms);
+    uintptr_t reserved[5];
+} cpos_netx_api_t;
+
 /* ---- the table ------------------------------------------------------------------- */
 struct cpos_api {
     uint32_t abi_major;
@@ -422,6 +461,8 @@ struct cpos_api {
     cpos_lora_api_t lora;
     /* minor 8 */
     cpos_ble_srv_api_t ble_srv;
+    /* minor 9 */
+    cpos_netx_api_t netx;
 };
 
 #ifdef __cplusplus
