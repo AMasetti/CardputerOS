@@ -179,3 +179,43 @@ python3 tools/mem_report.py <folder with the .elf files> --baseline-free 118000
 ```
 Add it to `build.yml` after the apps build to print the table on every push; a growing row is then visible in the
 PR. For the OS side, add `idf.py size-components` to the OS job and attach the output to the release.
+
+## 6. The spike (OS 0.10.0): what is built and how to try it
+
+P3 is implemented as a spike inside the normal OS update. **No app has to be updated or reinstalled**: the 19
+published ELF files already carry what the conversion needs (checked: in all of them the `.text` relocations are
+a single, sorted, 4-aligned table).
+
+How it works (code: `os/components/cpos_core/xip.c`):
+
+* **Region.** The flash after the last partition of the running table (0x620000, 1.875 MB on the production
+  table; found at run time, nothing in the partition table changes, so an OTA is enough). It is used only if it is
+  blank or already ours (`CXRG` header); anything else is left alone and XIP stays off.
+* **Mapping.** `esp_mmu_map` once, first thing in `app_main`, through the instruction bus: the code window.
+* **Conversion on first launch.** The loader allocates the app's data block as always, then, if the app is not
+  cached, streams its code from the SD in 4 KB sectors, relocates it for (code window, that data block) and
+  writes it to flash with a read-back check. The slot header goes last. Roughly 1 s for a large app, once.
+* **Launch.** Cached: code stays in flash, only the data segment is relocated (as today). No RAM for code.
+* **Data address.** Literals in the stored code point into the data block, whose address comes from the heap.
+  The slot records it; a launch whose block lands elsewhere uses the RAM loader ("Data block moved" counter) and a
+  third miss in a row rebuilds the slot for the new address (at most 8 conversions per boot). **How often it
+  matches is the main thing the spike measures.**
+* **Safety net.** Any failure uses the RAM loader. A crash of an app that ran from flash is detected on the next
+  boot, that app is pinned to RAM, and after two such crashes XIP turns itself off. `System > XIP lab` has the
+  switch, "Convert all installed apps" and "Clear cache and reset".
+
+Not in the spike: `.rodata` stays in RAM (needs its own fixed address, step 2), no `CPOS_HOT`, no eviction (when
+the 1.9 MB are full the log is dropped and apps convert again).
+
+### What to try on the device and report back
+1. Update the OS to 0.10.0 from the store and reboot. Open `System > XIP lab`: "Flash region" must show
+   `0x620000 1920K` and "Code window" an address starting with `0x42`. Anything else (e.g. "mmu map failed")
+   is the first answer of the spike.
+2. Run `ram-probe`: first launch converts (watch "Conversions"), run it again: "Last" must read `flash` and a free
+   heap of ~118 KB or more. Then run a large app (`mp3-player`, `skypointer`) and compare "Last ... K" against
+   the same app with XIP off.
+3. Run each app twice. Report "Launches: cache / converted", "Data block moved" and any "Last problem".
+4. If an app crashes the device, the next boot says so and pins it to RAM; report which one.
+
+Open questions this answers on the board: does execution (and `l32r` literal loading) from the mapped region
+work, how large is the data-address mismatch rate, what the cache-miss slowdown is (tuner, mp3 decode).
