@@ -25,7 +25,7 @@ Escáner de redes para el Cardputer. Tres pestañas (`,` `/` para cambiar):
 - `sd`: informe y la tabla de fabricantes, que viaja dentro del propio `.elf` (~540 KB, se lee desde la tarjeta sin usar RAM).
 
 ## Requisitos, RAM y límites
-- OS **0.11.0** (ABI 1.9). Stack 8 KB; ~75 KB de RAM de lienzo + ~12 KB de listas (96 hosts, 32 APs).
+- OS **0.11.0** (ABI 1.9). Stack 8 KB; ~65 KB de lienzo + ~35 KB de código, datos y listas (96 hosts, 32 APs).
 - Redes mayores a /24: escanea el /24 donde estás; redes /31 o más chicas no se escanean.
 - Tabla de fabricantes: registro IEEE (vía nmap-mac-prefixes, `tools/gen_oui.py`); los bloques vendidos en trozos chicos no
   figuran y se muestran como "unknown maker".
