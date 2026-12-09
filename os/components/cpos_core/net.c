@@ -4,6 +4,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_timer.h"
 #include "lwip/etharp.h"
 #include "lwip/netif.h"
@@ -536,6 +537,7 @@ static int nx_arp_request(uint32_t ip) {
 
 static int nx_arp_lookup(uint32_t ip, uint8_t mac[6]) {
     NEED_WIFI(-1);
+    if (!mac || !ip) return -1;
 #ifdef CONFIG_CPOS_EMULATOR
     if ((ip >> 24) == 1 || (ip >> 24) == 20 || (ip >> 24) == 42) { /* last octet 1, 20, 42 answer */
         uint8_t m[6] = {0xF4, 0xF2, 0x6D, 0x00, 0x00, (uint8_t)(ip >> 24)};
