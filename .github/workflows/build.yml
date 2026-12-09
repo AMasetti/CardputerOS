@@ -88,3 +88,23 @@ jobs:
             gh release create "$tag" "$f" $extra --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "$tag" --notes "Automated build of $tag"
           done
+          # index of the latest tag of every app: the device reads it from github.com instead of the
+          # rate-limited API (store.c). One tag per line.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name' > all-tags.txt
+          python3 - <<'PY'
+          import re
+          best = {}
+          for line in open("all-tags.txt"):
+              m = re.fullmatch(r"([a-z0-9-]+)-v(\d+)\.(\d+)\.(\d+)", line.strip())
+              if not m: continue
+              v = tuple(int(x) for x in m.groups()[1:])
+              if m.group(1) not in best or best[m.group(1)] < v: best[m.group(1)] = v
+          with open("index.txt", "w") as f:
+              for n in sorted(best): f.write("%s-v%d.%d.%d\n" % ((n,) + best[n]))
+          PY
+          if gh release view index --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload index index.txt --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create index index.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title index --notes "Latest version of every app, read by the device store"
+          fi

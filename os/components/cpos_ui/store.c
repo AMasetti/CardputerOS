@@ -159,8 +159,30 @@ static int tags_sink(const uint8_t *d, size_t n, void *ctx) {
     return 0;
 }
 
+/* index.txt: the latest tag of every app, one per line. It is a release asset, so it comes from
+ * github.com and not from the API, whose 60 requests per hour per address run out quickly. */
+static int idx_sink(const uint8_t *d, size_t n, void *ctx) {
+    tags_ctx_t *c = ctx;
+    for (size_t i = 0; i < n; i++) {
+        char ch = d[i];
+        if (ch == '\n' || ch == '\r') {
+            if (c->cl) { c->cur[c->cl] = 0; add_tag(c, c->cur); c->cl = 0; }
+        } else if (c->cl < (int)sizeof(c->cur) - 1) c->cur[c->cl++] = ch;
+    }
+    return 0;
+}
+
 static int fetch_tags(tags_ctx_t *c) {
     memset(c, 0, sizeof(*c));
+    {
+        char url[160];
+        snprintf(url, sizeof(url), "https://github.com/%s/releases/download/index/index.txt", store_repo());
+        if (http_get(url, idx_sink, c, NULL, NULL) == 200) {
+            if (c->cl) { c->cur[c->cl] = 0; add_tag(c, c->cur); }
+            if (c->n) return 0;
+        }
+        memset(c, 0, sizeof(*c)); /* no index (another repository, or not published yet): the API */
+    }
     for (int page = 1; page <= 3; page++) {
         char url[160];
         snprintf(url, sizeof(url), "https://api.github.com/repos/%s/tags?per_page=100&page=%d", store_repo(), page);
