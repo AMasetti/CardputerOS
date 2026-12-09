@@ -51,7 +51,7 @@ static constexpr uint32_t C_NAME = rgb(120, 140, 175);
 
 // --- Estado general -----------------------------------------------------------------------------
 
-static cpos_canvas_t *cv = nullptr, *scr = nullptr;
+static cpos_canvas_t *cv = nullptr;
 static uint8_t axisMap = 0; // 0..7: giro de 90° en Z y volteo del sensor
 static int prefsH = -1;
 
@@ -82,7 +82,7 @@ enum { TL = 0, TC = 1, TR = 2, ML = 4, MC = 5, MR = 6, BL = 8, BC = 9, BR = 10 }
 
 static void present()
 {
-    if (cv != scr) GFX.push(cv, scr, 0, 0, -1);
+    GFX.push(cv, nullptr, 0, 0, -1); // al panel: no hace falta un framebuffer del OS aparte
 }
 
 // --- Prefs (namespace skypointer) ----------------------------------------------------------------
@@ -696,9 +696,7 @@ void setup()
         havePos = true;
     }
 
-    scr = GFX.screen();
-    cv = GFX.create(W, H, 16);
-    if (!cv) cv = scr; // sin RAM para el lienzo: dibuja directo (con parpadeo)
+    cv = GFX.create(W, H, 16); // si no hay RAM el OS termina la app con "not enough memory"
     buildPalette();
     R = rotation();
     updateRenu();

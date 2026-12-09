@@ -1,5 +1,8 @@
 # Changelog — Buscador de cielo
 
+## [0.1.4]
+- Corrige "not enough memory": pedía el framebuffer del OS (64,8 KB) además de su propio lienzo, 130 KB juntos. Ahora solo el lienzo y empuja directo al panel.
+
 ## [0.1.3]
 - Icono del launcher.
 
