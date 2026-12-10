@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, master, skypointer-web]
+    branches: [main, master]
   pull_request:
   workflow_dispatch:
 
