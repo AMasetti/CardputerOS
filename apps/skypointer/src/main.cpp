@@ -12,7 +12,8 @@
 //   n          fijar el norte: el borde de arriba (o la parte de atrás, si lo tenés parado) apunta al norte
 //   enter      fijar el rumbo apuntando a la referencia que propone la app (el Sol o una estrella)
 //   ,  .       mover el cielo 1° a la izquierda / derecha (se repite si la dejás apretada)
-//   s          sincronizar por WiFi: reloj (NTP) y TLE de la ISS (Celestrak, HTTP)
+//   s          sincronizar por WiFi: reloj (NTP), TLE de la ISS y aviones cercanos (HTTPS)
+//   a          bajar los aviones cercanos por WiFi (según la posición del GPS)
 //   c          recalibrar el giróscopo (dejalo quieto)
 //   x          cambiar la orientación del sensor si los ejes no coinciden
 //
@@ -37,6 +38,7 @@
 
 #define GFX (cpos_api->gfx)
 #define NET (cpos_api->net)
+#define NETX (cpos_api->netx) // http_open / http_read / http_close (ABI 1.11)
 
 static constexpr float RAD = M_PI / 180.0f;
 static constexpr float DEGF = 180.0f / M_PI;
@@ -64,6 +66,7 @@ enum Layer : uint8_t { L_STARS, L_SATS, L_AIR, L_ALL };
 static const char *LAYER_NAME[4] = {"Estrellas", "Satélites", "Aéreos", "Todo"};
 
 static cpos_canvas_t *cv = nullptr;
+static cpos_canvas_t *sc = nullptr; // franja de mensajes mientras dura la red (el framebuffer se libera)
 static Layer layer = L_STARS;
 static uint8_t axisMap = 0; // 0..7: giro de 90° en Z y volteo del sensor
 static int prefsH = -1;
@@ -427,7 +430,6 @@ struct SatPos {
 static int trkCursor = 0;
 
 static const char *TLE_FILE = "/sdcard/skypointer/tle.txt";
-static const char *AIR_FILE = "/sdcard/skypointer/aircraft.json";
 
 static void trimName(char *dst, size_t n, const char *src)
 {
@@ -541,12 +543,13 @@ static void updateSats(double jd)
     satToEnu(sats[si], jd + (k + 1) * 30.0 / 86400.0, sp.te[k], sp.tn[k], sp.tu[k], alt, sp.trkOk[k]);
 }
 
-// --- Tráfico aéreo (de la SD) --------------------------------------------------------------------------
+// --- Tráfico aéreo (API pública por WiFi, según la posición) --------------------------------------------------------------------------
 struct Aircraft {
     char flight[9];
     float lat, lon;
     int32_t altFt;
     int16_t track; // -1 sin dato
+    int16_t gs;    // velocidad en nudos, -1 sin dato (para mover el avión entre dos descargas)
     float e, n, u;      // dirección ENU
     float te, tn, tu;   // un punto 3 km adelante, para orientar el triángulo
     bool ok;            // sobre el horizonte
@@ -554,10 +557,10 @@ struct Aircraft {
 static constexpr int MAX_AIR = 20;
 static Aircraft air[MAX_AIR];
 static int nAir = 0;
-static bool airLoaded = false;
+static uint32_t airAtMs = 0; // cuándo se bajó la lista
 
 // Azimut y altura (rad) de un avión desde el observador: ENU plano, la Tierra como esfera local de
-// radio 6371 km. Alcanza a decenas de kilómetros. (jd no entra en la cuenta: el avión es un dato fijo.)
+// radio 6371 km. Alcanza a decenas de kilómetros. (jd no entra en la cuenta: la posición ya viene corrida por airToEnu.)
 static void aircraftAzAlt(double lat, double lon, double altFt, double jd, double obsLat_, double obsLon_,
                           double &az, double &alt)
 {
@@ -575,13 +578,22 @@ static void aircraftAzAlt(double lat, double lon, double altFt, double jd, doubl
 static void airToEnu(Aircraft &a, double jd)
 {
     double az, alt;
-    aircraftAzAlt(a.lat, a.lon, a.altFt, jd, obsLat, obsLon, az, alt);
+    // entre dos descargas el avión sigue volando: se lo corre por rumbo y velocidad (hasta 10 minutos)
+    double lat = a.lat, lon = a.lon;
+    if (a.track >= 0 && a.gs > 0) {
+        double dt = (millis() - airAtMs) / 1000.0;
+        if (dt > 600.0) dt = 600.0;
+        double d = a.gs * 0.514444 * dt, t = a.track * RAD;
+        lat += d * cos(t) / 6371000.0 / RAD;
+        lon += d * sin(t) / (6371000.0 * RAD * cos(a.lat * RAD));
+    }
+    aircraftAzAlt(lat, lon, a.altFt, jd, obsLat, obsLon, az, alt);
     a.ok = alt > 0;
     enuFromAzAlt((float)az, (float)alt, a.e, a.n, a.u);
     a.te = a.tn = a.tu = 0;
     if (a.track >= 0) {
-        double t = a.track * RAD, la = a.lat + 3000.0 * cos(t) / 6371000.0 / RAD;
-        double lo = a.lon + 3000.0 * sin(t) / (6371000.0 * RAD * cos(a.lat * RAD));
+        double t = a.track * RAD, la = lat + 3000.0 * cos(t) / 6371000.0 / RAD;
+        double lo = lon + 3000.0 * sin(t) / (6371000.0 * RAD * cos(lat * RAD));
         aircraftAzAlt(la, lo, a.altFt, jd, obsLat, obsLon, az, alt);
         enuFromAzAlt((float)az, (float)alt, a.te, a.tn, a.tu);
     }
@@ -620,10 +632,11 @@ static bool jsonStr(const char *o, const char *key, char *out, size_t n)
 
 static void addAircraft(const char *o)
 {
-    double lat, lon, alt, trk;
+    double lat, lon, alt, trk, gs;
     if (!jsonNum(o, "lat", lat) || !jsonNum(o, "lon", lon)) return;
     if (!jsonNum(o, "alt", alt) && !jsonNum(o, "alt_baro", alt) && !jsonNum(o, "alt_geom", alt)) return; // en tierra: "ground"
     if (!jsonNum(o, "track", trk)) trk = -1;
+    if (!jsonNum(o, "gs", gs)) gs = -1;
     Aircraft a;
     memset(&a, 0, sizeof(a));
     if (!jsonStr(o, "flight", a.flight, sizeof(a.flight)) && !jsonStr(o, "r", a.flight, sizeof(a.flight)) &&
@@ -632,6 +645,7 @@ static void addAircraft(const char *o)
     a.lat = (float)lat, a.lon = (float)lon;
     a.altFt = (int32_t)alt;
     a.track = trk >= 0 ? (int16_t)(fmod(trk, 360.0)) : -1;
+    a.gs = gs >= 0 && gs < 1500 ? (int16_t)gs : -1;
     int slot = nAir;
     if (nAir >= MAX_AIR) { // lleno: se queda con los más cercanos
         if (!havePos) return;
@@ -650,62 +664,118 @@ static void addAircraft(const char *o)
     air[slot] = a;
 }
 
-// Lee /skypointer/aircraft.json: una lista de objetos, o el sobre {"ac":[...]} de adsb.lol / adsb.fi.
-// Recorre el archivo de a pedazos y toma cada objeto del nivel de la lista, sin armar un árbol.
-static int loadAircraft()
-{
-    nAir = 0;
-    airLoaded = true;
-    FILE *f = fopen(AIR_FILE, "rb");
-    if (!f) return -1;
-    char *chunk = (char *)cpos_api->malloc(512), *obj = (char *)cpos_api->malloc(1200);
-    if (!chunk || !obj) {
-        fclose(f);
-        if (chunk) cpos_api->free(chunk);
-        if (obj) cpos_api->free(obj);
-        return -2;
-    }
+// La lista llega por HTTPS en pedazos: una lista de objetos, o el sobre {"ac":[...]} de adsb.lol /
+// airplanes.live / adsb.fi. Se recorre de a pedazos y se toma cada objeto del nivel de la lista, sin armar
+// un árbol ni guardar la respuesta entera (que puede pesar decenas de KB).
+struct AirParse {
     int depth = 0, listDepth = -1;
     bool inStr = false, esc = false, capturing = false;
-    size_t on = 0, n;
-    while ((n = fread(chunk, 1, 512, f)) > 0) {
-        for (size_t i = 0; i < n; ++i) {
-            char c = chunk[i];
-            if (capturing && on < 1199) obj[on++] = c;
-            if (inStr) {
-                if (esc) esc = false;
-                else if (c == '\\') esc = true;
-                else if (c == '"') inStr = false;
-                continue;
+    size_t on = 0;
+    char *obj = nullptr; // 1200 bytes
+};
+
+static void airFeed(AirParse &p, const char *chunk, size_t n)
+{
+    for (size_t i = 0; i < n; ++i) {
+        char c = chunk[i];
+        if (p.capturing && p.on < 1199) p.obj[p.on++] = c;
+        if (p.inStr) {
+            if (p.esc) p.esc = false;
+            else if (c == '\\') p.esc = true;
+            else if (c == '"') p.inStr = false;
+            continue;
+        }
+        if (c == '"') {
+            p.inStr = true;
+        } else if (c == '[') {
+            ++p.depth;
+            if (p.listDepth < 0) p.listDepth = p.depth;
+        } else if (c == '{') {
+            if (p.listDepth > 0 && p.depth == p.listDepth && !p.capturing) {
+                p.capturing = true;
+                p.on = 0;
+                p.obj[p.on++] = '{';
             }
-            if (c == '"') {
-                inStr = true;
-            } else if (c == '[') {
-                ++depth;
-                if (listDepth < 0) listDepth = depth;
-            } else if (c == '{') {
-                if (listDepth > 0 && depth == listDepth && !capturing) {
-                    capturing = true;
-                    on = 0;
-                    obj[on++] = '{';
-                }
-                ++depth;
-            } else if (c == ']') {
-                --depth;
-            } else if (c == '}') {
-                --depth;
-                if (capturing && depth == listDepth) {
-                    obj[on] = 0;
-                    capturing = false;
-                    addAircraft(obj);
-                }
+            ++p.depth;
+        } else if (c == ']') {
+            --p.depth;
+        } else if (c == '}') {
+            --p.depth;
+            if (p.capturing && p.depth == p.listDepth) {
+                p.obj[p.on] = 0;
+                p.capturing = false;
+                addAircraft(p.obj);
             }
         }
     }
-    fclose(f);
+}
+
+static const char *webErr(int code)
+{
+    switch (code) {
+    case -1: return "sin WiFi";
+    case -3: return "sin RAM para HTTPS";
+    case -4: return "pedido en curso";
+    default: return "sin conexión";
+    }
+}
+
+// Servicios públicos de ADS-B, sin clave: el primero que conteste. Todos devuelven la lista de aviones
+// alrededor de un punto (latitud, longitud y radio en millas náuticas).
+static constexpr int AIR_RADIUS_NM = 60;
+static const char *const AIR_URLS[3] = {
+    "https://api.adsb.lol/v2/point/%.3f/%.3f/%d",
+    "https://api.airplanes.live/v2/point/%.3f/%.3f/%d",
+    "https://opendata.adsb.fi/api/v2/lat/%.3f/lon/%.3f/dist/%d",
+};
+static const char *const AIR_HOSTS[3] = {"api.adsb.lol", "api.airplanes.live", "opendata.adsb.fi"};
+
+static void syncMsg(const char *a, const char *b = "");
+
+// Baja los aviones cercanos a la posición del GPS. Devuelve cuántos quedaron, o -1 (y el motivo en *err).
+static int fetchAircraft(const char **err)
+{
+    if (!havePos) { *err = "aviones: falta la posición"; return -1; }
+    char *chunk = (char *)cpos_api->malloc(512), *obj = (char *)cpos_api->malloc(1200);
+    if (!chunk || !obj) {
+        if (chunk) cpos_api->free(chunk);
+        if (obj) cpos_api->free(obj);
+        *err = "aviones: sin RAM";
+        return -1;
+    }
+    int result = -1;
+    static char why[40];
+    *err = "aviones: sin respuesta";
+    for (int p = 0; p < 3 && result < 0; ++p) {
+        syncMsg("Bajando los aviones cercanos", AIR_HOSTS[p]);
+        char url[112];
+        snprintf(url, sizeof(url), AIR_URLS[p], obsLat, obsLon, AIR_RADIUS_NM);
+        int st = NETX.http_open(url, 15000);
+        if (st < 0) {
+            snprintf(why, sizeof(why), "aviones: %s", webErr(st));
+            *err = why;
+            if (st == -1 || st == -3) break; // sin WiFi o sin RAM: otro servidor no cambia nada
+            continue;
+        }
+        if (st != 200) {
+            NETX.http_close();
+            snprintf(why, sizeof(why), "aviones: HTTP %d", st);
+            *err = why;
+            continue;
+        }
+        nAir = 0;
+        AirParse ps;
+        ps.obj = obj;
+        int r;
+        while ((r = NETX.http_read(chunk, 512)) > 0) airFeed(ps, chunk, (size_t)r);
+        NETX.http_close();
+        if (r < 0 && nAir == 0) { *err = "aviones: se cortó la red"; continue; }
+        result = nAir;
+        airAtMs = millis();
+    }
     cpos_api->free(chunk);
     cpos_api->free(obj);
-    return nAir;
+    return result;
 }
 
 static void updateAircraft(double jd)
@@ -828,6 +898,20 @@ static void drawRefMarker()
                  ax - (int)(nx * 4), ay - (int)(ny * 4), C_GREEN, 1);
 }
 
+// una flecha en el borde de la pantalla hacia donde está algo que cae fuera del encuadre
+static void edgeArrow(float e, float n, float u, uint32_t col)
+{
+    float xb = Renu.m[0][0] * e + Renu.m[1][0] * n + Renu.m[2][0] * u;
+    float yb = Renu.m[0][1] * e + Renu.m[1][1] * n + Renu.m[2][1] * u;
+    float l = sqrtf(xb * xb + yb * yb);
+    if (l < 1e-4f) return;
+    float dx = xb / l, dy = -yb / l;
+    int ax = CX + (int)(dx * 106), ay = CY + (int)(dy * 56);
+    float nx = -dy, ny = dx;
+    GFX.triangle(cv, ax + (int)(dx * 6), ay + (int)(dy * 6), ax + (int)(nx * 4), ay + (int)(ny * 4),
+                 ax - (int)(nx * 4), ay - (int)(ny * 4), col, 1);
+}
+
 static void drawSats()
 {
     for (int i = 0; i < nSats; ++i) {
@@ -839,8 +923,11 @@ static void drawSats()
             if (project(sp.te[k], sp.tn[k], sp.tu[k], px, py, d) && onScreen(px, py)) GFX.pixel(cv, (int)px, (int)py, rgb(40, 130, 130));
         }
         float px, py, d;
-        if (!project(sp.e, sp.n, sp.u, px, py, d) || !onScreen(px, py, 8)) continue;
         uint32_t col = sp.altDeg > 0 ? C_SAT : rgb(50, 80, 90); // bajo el horizonte no se ve
+        if (!project(sp.e, sp.n, sp.u, px, py, d) || !onScreen(px, py, 8)) {
+            edgeArrow(sp.e, sp.n, sp.u, col); // fuera del encuadre: hacia dónde girar
+            continue;
+        }
         int x = (int)px, y = (int)py;
         GFX.hline(cv, x - 5, y, 11, col);
         GFX.vline(cv, x, y - 5, 11, col);
@@ -918,6 +1005,23 @@ static void renderHud()
     snprintf(b, sizeof(b), "%s · GPS %u", LAYER_NAME[layer], G.sats);
     txt(b, 4, 15, posLive ? C_ACCENT : C_YELLOW);
     if (!posLive) txt("pos guardada", 236, 15, C_YELLOW, TR);
+    int hy = 28;
+    if (layer == L_SATS || layer == L_ALL) {
+        if (nSats == 0) {
+            txt("ISS: sin TLE, apretá s", 4, hy, C_YELLOW);
+        } else if (satPos[0].ok) {
+            const SatPos &sp = satPos[0];
+            float sa = wrap2pi(atan2f(sp.e, sp.n)) * DEGF;
+            snprintf(b, sizeof(b), "ISS AZ %03d° ALT %+d°%s", (int)lroundf(sa) % 360, (int)lroundf(sp.altDeg), sp.altDeg > 0 ? "" : " (bajo el horizonte)");
+            txt(b, 4, hy, sp.altDeg > 0 ? C_SAT : C_DIM);
+        }
+        hy += 13;
+    }
+    if (layer == L_AIR || layer == L_ALL) {
+        if (nAir == 0) snprintf(b, sizeof(b), "Aviones: apretá a (WiFi)");
+        else snprintf(b, sizeof(b), "%d aviones · hace %us", nAir, (unsigned)((millis() - airAtMs) / 1000));
+        txt(b, 4, hy, nAir ? C_AIR : C_YELLOW);
+    }
 
     // cruz central
     GFX.hline(cv, CX - 8, CY, 5, C_TEXT);
@@ -986,14 +1090,27 @@ struct SockAddr {
 };
 static inline uint16_t htons16(uint16_t p) { return (uint16_t)((p & 0xFF) << 8 | p >> 8); }
 
-static void syncMsg(const char *a, const char *b = "")
+static void syncMsg(const char *a, const char *b)
 {
-    GFX.fill(cv, C_BG);
-    txt("Sincronizando", 120, 34, C_TEXT, MC, CPOS_FONT_JP16);
-    txt(a, 120, 64, C_ACCENT, MC);
-    txt(b, 120, 82, C_DIM, MC);
-    txt("Dejalo quieto: el rumbo se pierde mientras tanto", 120, 122, C_DIM, MC);
-    present();
+    if (cv) {
+        GFX.fill(cv, C_BG);
+        txt("Sincronizando", 120, 34, C_TEXT, MC, CPOS_FONT_JP16);
+        txt(a, 120, 64, C_ACCENT, MC);
+        txt(b, 120, 82, C_DIM, MC);
+        txt("Dejalo quieto: el rumbo se pierde mientras tanto", 120, 122, C_DIM, MC);
+        present();
+        return;
+    }
+    if (!sc) return;
+    // sin framebuffer grande: solo la franja de los mensajes, en el medio de la pantalla
+    GFX.fill(sc, C_BG);
+    GFX.set_font(sc, CPOS_FONT_JP12);
+    GFX.set_text_datum(sc, MC);
+    GFX.set_text_color(sc, C_ACCENT, 0, 0);
+    GFX.draw_string(sc, a, 120, 11);
+    GFX.set_text_color(sc, C_DIM, 0, 0);
+    GFX.draw_string(sc, b, 120, 29);
+    GFX.push(sc, nullptr, 0, 52, -1);
 }
 
 static bool waitMs(uint32_t ms)
@@ -1040,104 +1157,160 @@ static bool ntpSync(const char **err)
     return ok;
 }
 
-// GET http://host/path por HTTP plano (no hay TLS). Copia el cuerpo en out. Devuelve su largo o -1.
-static int httpGet(const char *host, const char *path, char *out, size_t cap, const char **err)
+// GET por HTTP o HTTPS con el cliente del OS (ABI 1.11): copia el cuerpo (hasta cap-1 bytes) en out.
+// Devuelve su largo, o -1 y el motivo en *err.
+static int webGet(const char *url, char *out, size_t cap, const char **err)
 {
-    uint32_t ip = 0;
-    if (NET.resolve(host, &ip)) { *err = "TLE: sin DNS"; return -1; }
-    int fd = NET.socket(2, 1, 0);
-    if (fd < 0) { *err = "TLE: sin socket"; return -1; }
-    SockAddr a = {sizeof(a), 2, htons16(80), ip, {0}};
-    if (NET.sock_connect(fd, &a, sizeof(a)) != 0) { NET.close(fd); *err = "TLE: sin conexión"; return -1; }
-    NET.fcntl(fd, 4, 1);
-    char req[200];
-    int rl = snprintf(req, sizeof(req), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: cardputeros-skypointer\r\nConnection: close\r\n\r\n", path, host);
-    int sent = 0;
-    for (uint32_t t0 = millis(); sent < rl && millis() - t0 < 5000;) {
-        int r = NET.sock_send(fd, req + sent, rl - sent, 0);
-        if (r > 0) sent += r;
-        else if (!waitMs(30)) break;
-    }
-    char *raw = (char *)cpos_api->malloc(1400);
-    if (!raw || sent < rl) {
-        if (raw) cpos_api->free(raw);
-        NET.close(fd);
-        *err = "TLE: no se pudo pedir";
+    static char why[32];
+    int st = NETX.http_open(url, 15000);
+    if (st < 0) { *err = webErr(st); return -1; }
+    if (st != 200) {
+        NETX.http_close();
+        snprintf(why, sizeof(why), "HTTP %d", st);
+        *err = why;
         return -1;
     }
-    size_t got = 0;
-    for (uint32_t t0 = millis(); got < 1399 && millis() - t0 < 10000;) {
-        int r = NET.sock_recv(fd, raw + got, 1399 - got, 0);
-        if (r > 0) got += r;
-        else if (r == 0) break; // el servidor cerró: terminó
-        else if (!waitMs(30)) break;
-    }
-    NET.close(fd);
-    raw[got] = 0;
-    int n = -1;
-    const char *body = strstr(raw, "\r\n\r\n");
-    if (got < 12 || strncmp(raw, "HTTP/1.", 7) != 0 || !strstr(raw, " 200")) *err = "TLE: Celestrak no contestó 200";
-    else if (!body) *err = "TLE: respuesta cortada";
-    else {
-        body += 4;
-        n = (int)strlen(body);
-        if ((size_t)n >= cap) n = (int)cap - 1;
-        memcpy(out, body, n);
-        out[n] = 0;
-    }
-    cpos_api->free(raw);
-    return n;
+    size_t n = 0;
+    int r;
+    while (n + 1 < cap && (r = NETX.http_read(out + n, cap - 1 - n)) > 0) n += (size_t)r;
+    NETX.http_close();
+    out[n] = 0;
+    if (!n) { *err = "respuesta vacía"; return -1; }
+    return (int)n;
 }
 
-static void doSync()
+// Con WiFi y TLS no alcanza la RAM si el framebuffer de 64 KB sigue vivo: se libera mientras dura la red
+// (los mensajes salen en una franja chica) y se vuelve a pedir al terminar.
+static void netRestore()
 {
-    if (cpos_api->abi_minor < 7) { showToast("Hace falta CardputerOS 0.8 o posterior"); return; }
-    bool wasUp = NET.status() == 3;
+    if (sc) { GFX.destroy(sc); sc = nullptr; }
+    cv = GFX.create(W, H, 16);
+    if (!cv) cpos_api->exit_app(-5); // sin RAM: el OS dice "not enough memory"
+}
+
+static bool netBegin(bool &wasUp, const char **err)
+{
     syncMsg("Conectando a la red guardada", "System > WiFi del OS");
+    GFX.destroy(cv);
+    cv = nullptr;
+    sc = GFX.create(W, 40, 16);
+    wasUp = NET.status() == 3;
     if (!wasUp) {
-        if (NET.connect("", nullptr) != 0) { showToast("No hay RAM para el WiFi"); return; }
+        if (NET.connect("", nullptr) != 0) {
+            *err = "No hay RAM para el WiFi";
+            netRestore();
+            return false;
+        }
         uint32_t t0 = millis();
         while (NET.status() != 3 && millis() - t0 < 20000) {
-            if (!waitMs(200)) return;
+            if (!waitMs(200)) break;
         }
         if (NET.status() != 3) {
             NET.disconnect();
             NET.mode(0);
-            showToast("Sin WiFi: guardá una red en System > WiFi");
-            return;
+            *err = "Sin WiFi: guardá una red en System > WiFi";
+            netRestore();
+            return false;
         }
     }
-    char msg[56] = "";
-    const char *err = "";
-    syncMsg("Pidiendo la hora", "pool.ntp.org");
-    bool clockOk = ntpSync(&err);
-    snprintf(msg, sizeof(msg), "%s", clockOk ? "Reloj OK" : err);
-    if (clockOk && lastU == 0) tickTime();
+    return true;
+}
 
-    double jd = nowUnix() ? nowUnix() / 86400.0 + 2440587.5 : 0;
-    if (nowUnix() && (nSats == 0 || tleAgeDays(jd) > 7.0)) {
-        syncMsg("Bajando el TLE de la ISS", "celestrak.org (HTTP)");
-        char *body = (char *)cpos_api->malloc(520);
-        if (body) {
-            int n = httpGet("celestrak.org", "/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE", body, 520, &err);
-            if (n > 0 && parseTles(body) > 0) {
-                saveTle(body);
-                snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), " · TLE OK");
-            } else {
-                snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), " · %s", n > 0 ? "TLE inválido" : err);
-                if (nSats == 0 && !loadTleFromSd()) loadTleFromPrefs(); // un parseo fallido no deja la lista a medias
-            }
-            cpos_api->free(body);
-        }
-    } else if (nSats) {
-        snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), " · TLE al día");
-    }
+static void netEnd(bool wasUp)
+{
     if (!wasUp) {
         NET.disconnect();
         NET.mode(0); // devuelve la RAM del driver de WiFi
     }
+    netRestore();
+}
+
+static const char *const TLE_URLS[2] = {
+    "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE",
+    "https://api.wheretheiss.at/v1/satellites/25544/tles?format=text",
+};
+static const char *const TLE_HOSTS[2] = {"celestrak.org", "api.wheretheiss.at"};
+
+static void appendMsg(char *msg, size_t n, const char *a)
+{
+    size_t l = strlen(msg);
+    snprintf(msg + l, n - l, "%s%s", l ? " · " : "", a);
+}
+
+static void doSync()
+{
+    if (cpos_api->abi_minor < 11) { showToast("Hace falta CardputerOS 0.13 o posterior"); return; }
+    bool wasUp = false;
+    const char *err = "";
+    if (!netBegin(wasUp, &err)) { showToast(err); return; }
+    char msg[80] = "";
+    syncMsg("Pidiendo la hora", "pool.ntp.org");
+    bool clockOk = ntpSync(&err);
+    appendMsg(msg, sizeof(msg), clockOk ? "Reloj OK" : err);
+    if (clockOk && lastU == 0) tickTime();
+
+    double jd = nowUnix() ? nowUnix() / 86400.0 + 2440587.5 : 0;
+    if (nowUnix() && (nSats == 0 || tleAgeDays(jd) > 7.0)) {
+        bool ok = false;
+        char *body = (char *)cpos_api->malloc(700);
+        if (body) {
+            for (int i = 0; i < 2 && !ok; ++i) {
+                syncMsg("Bajando el TLE de la ISS", TLE_HOSTS[i]);
+                int n = webGet(TLE_URLS[i], body, 700, &err);
+                if (n > 0 && parseTles(body) > 0) {
+                    saveTle(body);
+                    ok = true;
+                } else if (n > 0) {
+                    err = "TLE inválido";
+                }
+            }
+            cpos_api->free(body);
+        } else {
+            err = "TLE: sin RAM";
+        }
+        if (ok) {
+            appendMsg(msg, sizeof(msg), "ISS OK");
+        } else {
+            char b[40];
+            snprintf(b, sizeof(b), "ISS: %s", err);
+            appendMsg(msg, sizeof(msg), b);
+            if (nSats == 0 && !loadTleFromSd()) loadTleFromPrefs(); // un parseo fallido no deja la lista a medias
+        }
+    } else if (nSats) {
+        appendMsg(msg, sizeof(msg), "ISS al día");
+    }
+    if (havePos) {
+        int n = fetchAircraft(&err);
+        char b[40];
+        if (n >= 0) snprintf(b, sizeof(b), "%d aviones", n);
+        else snprintf(b, sizeof(b), "%s", err);
+        appendMsg(msg, sizeof(msg), b);
+        if (n >= 0) updateAircraft(jdNow());
+    }
+    netEnd(wasUp);
     showToast(msg);
     secTick = true;
+}
+
+// Solo los aviones cercanos (tecla a), sin tocar el reloj ni el TLE.
+static void doAircraft()
+{
+    if (cpos_api->abi_minor < 11) { showToast("Hace falta CardputerOS 0.13 o posterior"); return; }
+    if (!havePos) { showToast("Aviones: falta la posición"); return; }
+    bool wasUp = false;
+    const char *err = "";
+    if (!netBegin(wasUp, &err)) { showToast(err); return; }
+    int n = fetchAircraft(&err);
+    netEnd(wasUp);
+    if (n >= 0) {
+        updateAircraft(jdNow());
+        if (layer != L_AIR && layer != L_ALL) layer = L_ALL; // para que se vean
+        char b[48];
+        snprintf(b, sizeof(b), "%d aviones en %d nm", n, AIR_RADIUS_NM);
+        showToast(b);
+    } else {
+        showToast(err);
+    }
 }
 
 // --- Teclado --------------------------------------------------------------------------------------------
@@ -1187,14 +1360,8 @@ static void fixReference()
 static void setLayer(Layer l)
 {
     layer = l;
-    if (l == L_AIR || l == L_ALL) {
-        int n = loadAircraft();
-        if (n >= 0) updateAircraft(jdNow());
-        char b[48];
-        if (n < 0) snprintf(b, sizeof(b), "Sin /skypointer/aircraft.json en la SD");
-        else snprintf(b, sizeof(b), "%d aviones en la SD", n);
-        showToast(b);
-    }
+    if ((l == L_AIR || l == L_ALL) && nAir == 0)
+        showToast(havePos ? "Aviones: apretá a (por WiFi)" : "Aviones: falta la posición");
 }
 
 static void onKey(char c)
@@ -1204,6 +1371,7 @@ static void onKey(char c)
     case ',': case '<': nudgeYaw(-1); break;
     case '.': case '>': nudgeYaw(+1); break;
     case 's': doSync(); break;
+    case 'a': doAircraft(); break;
     case 'c': startCalibration(); break;
     case 'x': {
         axisMap = (axisMap + 1) % 8;

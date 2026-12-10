@@ -203,6 +203,9 @@ def main():
     # access point details, ARP, ping and the TCP port check arrived in minor 9
     if "api->netx" in src_text or "cpos_netx" in src_text or "netx." in src_text:
         a.abi_minor = max(a.abi_minor, 9)
+    # the HTTP and HTTPS client arrived in minor 11
+    if "netx.http_" in src_text or "api->netx" in src_text and "http_open" in src_text:
+        a.abi_minor = max(a.abi_minor, 11)
     # the interface theme (user colour and theme) arrived in minor 10
     if "cpos_theme" in src_text or "api->theme" in src_text:
         a.abi_minor = max(a.abi_minor, 10)

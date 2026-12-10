@@ -1,5 +1,10 @@
 # Changelog — Buscador de cielo
 
+## [0.2.0]
+- Aéreos por WiFi: baja los aviones alrededor de la posición del GPS de adsb.lol (o airplanes.live / adsb.fi), por HTTPS y sin clave. Tecla `a`, o `s` junto con la hora y el TLE. Ya no usa `/skypointer/aircraft.json` de la SD. Los aviones se mueven por rumbo y velocidad entre dos descargas.
+- ISS: el TLE se baja por HTTPS (Celestrak, con api.wheretheiss.at de respaldo); por HTTP plano ya no contesta. Una flecha en el borde señala la ISS fuera de la pantalla y el HUD dice su azimut y altura.
+- Libera el framebuffer mientras usa la red, para que entren el WiFi y TLS. Requiere CardputerOS 0.13.0.
+
 ## [0.1.4]
 - Corrige "not enough memory": pedía el framebuffer del OS (64,8 KB) además de su propio lienzo, 130 KB juntos. Ahora solo el lienzo y empuja directo al panel.
 

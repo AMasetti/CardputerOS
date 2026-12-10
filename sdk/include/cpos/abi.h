@@ -26,7 +26,7 @@ extern "C" {
 #endif
 
 #define CPOS_ABI_MAJOR 1
-#define CPOS_ABI_MINOR 10
+#define CPOS_ABI_MINOR 11
 
 /* ---- permissions (declared in the app header) ----------------------------- */
 #define CPOS_PERM_SD        (1u << 0)
@@ -414,7 +414,14 @@ typedef struct {
     int (*tcp_scan)(uint32_t ip, const uint16_t *ports, int n, uint8_t *state, uint32_t timeout_ms);
     /* connects, optionally sends a string, reads up to n-1 bytes (NUL terminated); bytes read, or < 0 when it cannot connect */
     int (*tcp_banner)(uint32_t ip, uint16_t port, const char *send, char *out, size_t n, uint32_t timeout_ms);
-    uintptr_t reserved[5];
+    /* minor 11: HTTP and HTTPS client (GET). The OS follows redirects and checks https certificates against its CA bundle.
+       One request per app at a time: open, read until it returns 0, close (the OS also closes it when the app ends).
+       http_open returns the HTTP status (200, 404...) or < 0: -1 no WiFi, -2 connect/TLS/timeout error, -3 not enough RAM
+       (https needs ~40 KB free), -4 a request is already open. http_read returns the bytes read into buf (0 = end), or < 0. */
+    int (*http_open)(const char *url, uint32_t timeout_ms);
+    int (*http_read)(char *buf, size_t n);
+    void (*http_close)(void);
+    uintptr_t reserved[2];
 } cpos_netx_api_t;
 
 /* ---- interface theme (minor 10) --------------------------------------------- */

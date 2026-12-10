@@ -1,6 +1,8 @@
 /* WiFi + sockets. The OS owns the radio: connection state survives app changes. */
 #include "app_ctx.h"
+#include "esp_crt_bundle.h"
 #include "esp_event.h"
+#include "esp_http_client.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -721,12 +723,72 @@ done:
     return got;
 }
 
+/* ---- HTTP / HTTPS client for apps (ABI minor 11) ------------------------------------------------ */
+/* One request per app. The app never runs inside the client: it opens, reads in its own loop and closes, so leaving
+   the app (Fn+`) can cut it off between calls and the OS closes whatever is still open. */
+static void nx_http_free(app_ctx_t *a) {
+    if (!a || !a->http) return;
+    esp_http_client_close((esp_http_client_handle_t)a->http);
+    esp_http_client_cleanup((esp_http_client_handle_t)a->http);
+    a->http = NULL;
+}
+
+static int nx_http_open(const char *url, uint32_t timeout_ms) {
+    NEED_WIFI(-1);
+#ifdef CONFIG_CPOS_EMULATOR
+    (void)url; (void)timeout_ms;
+    return -1;
+#else
+    app_ctx_t *a = g_app;
+    if (!a || !url || !*url) return -1;
+    if (a->http) return -4;
+    if (!cpos_wifi_is_connected()) return -1;
+    /* TLS wants a few big blocks at once: say so instead of failing half way through the handshake */
+    if (strncmp(url, "https:", 6) == 0 && heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < 24 * 1024) {
+        ESP_LOGW(TAG, "https: only %u bytes in the largest free block", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+        return -3;
+    }
+    esp_http_client_config_t cfg = {.url = url, .crt_bundle_attach = esp_crt_bundle_attach, .timeout_ms = timeout_ms ? (int)timeout_ms : 15000,
+                                    .buffer_size = 2048, .buffer_size_tx = 1024, .user_agent = "CardputerOS"};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return -3;
+    int status = 0;
+    for (int hop = 0; hop < 5; hop++) { /* follow redirects by hand: open/read does not */
+        if (esp_http_client_open(c, 0) != ESP_OK) { esp_http_client_cleanup(c); return -2; }
+        esp_http_client_fetch_headers(c);
+        status = esp_http_client_get_status_code(c);
+        if (status >= 300 && status < 400 && status != 304) {
+            if (esp_http_client_set_redirection(c) != ESP_OK) break;
+            esp_http_client_close(c);
+            continue;
+        }
+        break;
+    }
+    if (status <= 0) { esp_http_client_cleanup(c); return -2; }
+    a->http = c;
+    return status;
+#endif
+}
+
+static int nx_http_read(char *buf, size_t n) {
+    NEED_WIFI(-1);
+    cpos_check_exit();
+    app_ctx_t *a = g_app;
+    if (!a || !a->http || !buf || !n) return -1;
+    int r = esp_http_client_read((esp_http_client_handle_t)a->http, buf, (int)n);
+    return r < 0 ? -2 : r;
+}
+
+static void nx_http_close(void) { nx_http_free(g_app); }
+
 void cpos_netx_fill(cpos_netx_api_t *x) {
     x->scan_info = nx_scan_info; x->info = nx_info; x->arp_request = nx_arp_request; x->arp_lookup = nx_arp_lookup;
     x->ping = nx_ping; x->tcp_scan = nx_tcp_scan; x->tcp_banner = nx_tcp_banner;
+    x->http_open = nx_http_open; x->http_read = nx_http_read; x->http_close = nx_http_close;
 }
 
 void cpos_app_cleanup_net(app_ctx_t *a) {
+    nx_http_free(a);
     for (int i = 0; i < APP_MAX_FDS; i++)
         if (a->fds[i] >= 0) { lwip_close(a->fds[i]); a->fds[i] = -1; }
 }

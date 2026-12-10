@@ -45,6 +45,7 @@ typedef struct app_ctx {
     TaskHandle_t xtask[APP_MAX_TASKS];  /* extra tasks the app created */
     void *mutex[APP_MAX_MUTEX];
     void *mp3[APP_MAX_DECODERS];
+    void *http;                          /* open HTTP request (esp_http_client_handle_t), netx.http_open */
 } app_ctx_t;
 
 extern app_ctx_t *g_app;

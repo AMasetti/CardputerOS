@@ -28,7 +28,8 @@ La posición se calcula con el GPS, la hora UTC y la actitud del equipo (el BMI2
 | `n` | Fijar el norte con el borde de arriba |
 | `enter` | Fijar el rumbo apuntando a la referencia propuesta |
 | `,` `.` | Mover el cielo 1° a la izquierda / derecha |
-| `s` | Sincronizar por WiFi: hora (NTP) y TLE de la ISS |
+| `s` | Sincronizar por WiFi: hora (NTP), TLE de la ISS y aviones cercanos |
+| `a` | Bajar los aviones cercanos por WiFi (según la posición del GPS) |
 | `c` | Recalibrar el giróscopo (dejalo quieto) |
 | `x` | Cambiar la orientación del sensor si los ejes no coinciden (se guarda) |
 
@@ -47,21 +48,22 @@ están siempre. Las estrellas bajo el horizonte se ven apagadas.
   `pip install ephem`).
 - **Posición y hora**: GNSS del Cap LoRa-1262 (el mismo lector NMEA que las apps de Meshtastic), o la
   última posición guardada en la flash y la hora por NTP.
-- **TLE de la ISS**: `http://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE` (HTTP plano:
-  la app no tiene TLS). Se guarda en `/sdcard/skypointer/tle.txt` de la SD y en la flash, y solo se vuelve a
-  bajar si tiene más de 7 días. La red es la que guardaste en System > WiFi del OS (permiso `wifi`).
-  El archivo puede tener hasta 3 TLE (nombre + 2 líneas cada uno) para seguir otros satélites.
-- **Tráfico aéreo**: `/sdcard/skypointer/aircraft.json` en la SD, que se lee al entrar a las capas Aéreos o
-  Todo. Es una lista como `[{"flight":"JES3176","lat":-32.94,"lon":-60.66,"alt":34000,"track":61.2}]`
-  (coordenadas decimales, altitud en pies, rumbo en grados) o el sobre `{"ac":[...]}` de
-  adsb.lol / adsb.fi, así que sirve pegar la respuesta cruda. Cada avión es un triángulo orientado por
-  su rumbo con el vuelo y la altitud en pies. Se toman hasta 64 (los más cercanos). La posición del
-  archivo no se extrapola: es una foto.
+- **TLE de la ISS**: por HTTPS desde `celestrak.org` (`gp.php?CATNR=25544&FORMAT=TLE`) y, si no contesta,
+  desde `api.wheretheiss.at`. Se guarda en la flash y en `/sdcard/skypointer/tle.txt`, y solo se vuelve a
+  bajar si tiene más de 7 días. La red es la que guardaste en System > WiFi del OS (permiso `wifi`). Con el
+  TLE, la ISS se dibuja con su traza de 10 minutos; si cae fuera de la pantalla aparece una flecha en el
+  borde, y el HUD dice su azimut y altura (o "bajo el horizonte").
+- **Tráfico aéreo**: lista pública de ADS-B alrededor de tu posición del GPS (60 millas náuticas), por HTTPS y
+  sin clave: `api.adsb.lol`, y si no contesta `api.airplanes.live` y `opendata.adsb.fi`. Se baja con `a`
+  (o con `s`, junto con la hora y el TLE). Cada avión es un triángulo orientado por su rumbo, con el vuelo y la
+  altitud en pies; se conservan los 20 más cercanos. Entre dos descargas se mueven según su rumbo y velocidad
+  (hasta 10 minutos), y el HUD dice cuántos hay y de hace cuánto son. No usa archivos de la SD.
+- **Red**: necesita CardputerOS 0.13.0 (cliente HTTPS del OS, ABI 1.11). Mientras baja datos libera el
+  framebuffer para que entren el WiFi y TLS: la pantalla muestra solo una franja con el avance.
 
 ## Qué falta
 
-- Aéreos en vivo: los feeds ADS-B (adsb.lol, adsb.fi, OpenSky) redirigen a HTTPS y la app no tiene
-  TLS, así que hay que bajar el archivo desde otro lado (la PC, el teléfono) y copiarlo a la SD.
+- Aéreos: es una foto cada vez que apretás `a`; no se actualiza sola.
 - Luna y planetas (falta un modelo verificado; queda para 0.2.0).
 - Posición manual: sin GPS hace falta haber tenido un fix alguna vez.
 - Rumbo absoluto sin magnetómetro: hay que fijarlo a mano y se corre con el tiempo.
