@@ -5,6 +5,7 @@
  * NimBLE events are queued here; the app polls them from its own task.
  */
 #include "app_ctx.h"
+#include "pet.h"
 #include "esp_bt.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -233,6 +234,7 @@ static int b_scan_read(cpos_ble_adv_t *out) {
         got = 1;
     }
     taskEXIT_CRITICAL(&s_mux);
+    if (got) cpos_pet_event(PE_BLE);
     return got;
 }
 

@@ -1,6 +1,7 @@
 /* The ABI table: system services, memory/file tracking, and the libc forwarding table. */
 #include "app_ctx.h"
 #include "theme.h"
+#include "pet.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -312,6 +313,8 @@ const cpos_api_t *cpos_api_get(void) {
 }
 
 void cpos_app_release(app_ctx_t *a) {
+    cpos_pet_event(PE_APP);
+    cpos_pet_flush();
     app_close_files(a);
     app_close_canvases(a);
     gfx_screen_release();

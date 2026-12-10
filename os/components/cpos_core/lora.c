@@ -13,6 +13,7 @@
  * chip: it reads packets into a queue, sends queued packets, and keeps the receiver on otherwise.
  */
 #include "app_ctx.h"
+#include "pet.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "driver/uart.h"
@@ -620,6 +621,7 @@ static int l_recv(cpos_lora_pkt_t *out) {
         got = 1;
     }
     xSemaphoreGive(s_lock);
+    if (got) cpos_pet_event(PE_MESH);
     return got;
 }
 

@@ -18,6 +18,7 @@
 #include "esp_sntp.h"
 #include "nvs.h"
 #include "wifi_store.h"
+#include "pet.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -371,6 +372,7 @@ static int n_scan_start(int async) {
     s_ap_count = -1;
     wifi_scan_config_t sc = {.show_hidden = false};
     if (esp_wifi_scan_start(&sc, false) != ESP_OK) return -1;
+    cpos_pet_event(PE_WIFI);
     if (async) return 0;
     xEventGroupWaitBits(s_ev, EV_SCAN, pdTRUE, pdFALSE, pdMS_TO_TICKS(8000));
     return s_ap_count < 0 ? 0 : s_ap_count;
@@ -524,6 +526,7 @@ static struct netif *sta_netif(void) {
 
 static int nx_arp_request(uint32_t ip) {
     NEED_WIFI(-1);
+    cpos_pet_event(PE_HOST);
 #ifdef CONFIG_CPOS_EMULATOR
     return 0;
 #endif
@@ -575,6 +578,7 @@ static uint16_t icmp_sum(const uint8_t *p, int n) {
 
 static int nx_ping(uint32_t ip, uint32_t timeout_ms) {
     NEED_WIFI(-1);
+    cpos_pet_event(PE_HOST);
 #ifdef CONFIG_CPOS_EMULATOR
     return (ip >> 24) == 1 || (ip >> 24) == 20 || (ip >> 24) == 42 ? 2300 : -1;
 #endif
@@ -641,6 +645,7 @@ static int tcp_state(int fd) {
 static int nx_tcp_scan(uint32_t ip, const uint16_t *ports, int n, uint8_t *state, uint32_t timeout_ms) {
     NEED_WIFI(-1);
     if (!ip || !ports || !state || n <= 0 || n > 32) return -1;
+    cpos_pet_event(PE_PORT);
     memset(state, 0, n);
 #ifdef CONFIG_CPOS_EMULATOR
     for (int i = 0; i < n; i++) state[i] = ports[i] == 80 || ports[i] == 443 ? 1 : 2;
@@ -682,6 +687,7 @@ static int nx_tcp_scan(uint32_t ip, const uint16_t *ports, int n, uint8_t *state
 static int nx_tcp_banner(uint32_t ip, uint16_t port, const char *send, char *out, size_t n, uint32_t timeout_ms) {
     NEED_WIFI(-1);
     if (!ip || !out || n < 2) return -1;
+    cpos_pet_event(PE_BANNER);
     out[0] = 0;
 #ifdef CONFIG_CPOS_EMULATOR
     snprintf(out, n, "HTTP/1.0 200 OK\r\nServer: emu-httpd/1.0\r\n\r\n<title>Router</title>");
@@ -735,6 +741,7 @@ static void nx_http_free(app_ctx_t *a) {
 
 static int nx_http_open(const char *url, uint32_t timeout_ms) {
     NEED_WIFI(-1);
+    cpos_pet_event(PE_WEB);
 #ifdef CONFIG_CPOS_EMULATOR
     (void)url; (void)timeout_ms;
     return -1;

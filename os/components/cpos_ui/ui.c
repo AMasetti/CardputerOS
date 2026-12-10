@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "theme.h"
+#include "pet.h"
 #define C_BG (cpos_theme()->bg)
 #define C_HDR (cpos_theme()->panel)
 #define C_ACC (cpos_theme()->acc)
@@ -433,6 +434,8 @@ static void system_screen(void) {
     snprintf(it[n].left, 48, "Intents..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     int ap_item = n;
     snprintf(it[n].left, 48, "Appearance..."); snprintf(it[n].right, 24, "%s %s", cpos_theme_name(cpos_theme()->theme), cpos_accent_name(cpos_theme()->accent)); it[n].color = C_ACC; n++;
+    int pt_item = n;
+    snprintf(it[n].left, 48, "PET..."); snprintf(it[n].right, 24, "Lv %d", pet_level(cpos_pet_data()->xp)); it[n].color = C_ACC; n++;
     int xp_item = n;
     snprintf(it[n].left, 48, "XIP lab..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     snprintf(it[n].left, 48, "Reboot"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
@@ -472,6 +475,9 @@ static void system_screen(void) {
             appearance_screen();
             snprintf(it[ap_item].right, 24, "%s %s", cpos_theme_name(cpos_theme()->theme), cpos_accent_name(cpos_theme()->accent));
             for (int i = 0; i < n; i++) if (it[i].color) it[i].color = C_ACC; /* items keep the colour they were made with */
+        } else if (s == pt_item) {
+            pet_screen();
+            snprintf(it[pt_item].right, 24, "Lv %d", pet_level(cpos_pet_data()->xp));
         } else if (s == xp_item) {
             xip_screen();
         } else if (s == n - 1) {

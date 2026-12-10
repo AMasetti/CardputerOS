@@ -41,6 +41,7 @@ This replaces the phased plan in `research.md`: the decisions below are what the
 | IR LED (GPIO44), Grove/EXT pins, PWM | `cpos_core/gpio_svc.c` | `ir`, `gpio` |
 | Preferences | `api.c`, NVS namespace per app, hashed keys | always |
 | WiFi details, ARP, ICMP, port check, HTTP(S) client | `cpos_core/net.c` (`cpos_api->netx`, ABI 1.9 and 1.11): full AP records, connected-network info, lwip ARP table, raw-socket ping, parallel non-blocking TCP connects; `http_open/read/close` is `esp_http_client` with the CA bundle (one request per app, closed when the app ends; https needs ~40 KB free RAM) | `wifi` |
+| PET (XP from what apps do, level 1-30, saved in NVS) | `cpos_core/pet.c` + `pet_core.h` (rules, titles, chips, phrases; host-tested in `sdk/tests/pet_test.cpp`); events are counted in `net.c`, `ble.c`, `lora.c` and `api.c` (app release); screen `cpos_ui/pet_ui.c` (System > PET); no ABI change | always |
 | Interface theme (4 backgrounds x 8 accent colours, saved in NVS) | `cpos_core/theme.c` + `theme_core.h` (colour maths, host-tested); chosen in System > Appearance; apps read it with `cpos_api->theme.get` (ABI 1.10) and draw the shared top bar with `cpos::topBar` (`sdk/shim/include/cpos_theme.h`) | always |
 | BLE | `cpos_core/ble.c`, NimBLE central/observer, or a GATT server for phone apps (ABI 1.8) | `ble` |
 | LoRa SX1262 (Cap LoRa-1262: SPI3 shared with the microSD, NSS 5, RST 3, BUSY 6, DIO1 4) | `cpos_core/lora.c`, OS task, RX/TX queues | `lora` |
