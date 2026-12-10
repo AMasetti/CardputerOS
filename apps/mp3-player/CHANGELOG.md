@@ -1,5 +1,8 @@
 # Changelog — MP3 Player
 
+## 0.2.8
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. La cabecera en degradé pasa a barra sólida.
+
 ## 0.2.7
 - Teclas unificadas: Esc (`) es el único atrás; Del solo borra texto y `,` vuelve a ser izquierda.
 

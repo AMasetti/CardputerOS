@@ -10,7 +10,7 @@ IGN = ("catalog.h", "SGP4", "world_ir_codes.h", "/vendor/")
 import json
 EXC = json.load(open(os.path.join(os.path.dirname(__file__), "ui_audit_exceptions.json")))
 apps = sys.argv[1:] or sorted(d.split("/")[1] for d in glob.glob("apps/*/app.json"))
-hdr = f"{'app':<16} ud lr ent back ver fn  icon readme log dbk"
+hdr = f"{'app':<16} ud lr ent back ver fn  icon readme log dbk bar"
 print(hdr)
 bad = 0
 for a in apps:
@@ -29,6 +29,7 @@ for a in apps:
     rd = os.path.isfile(f"apps/{a}/README.md")
     lg = os.path.isfile(f"apps/{a}/CHANGELOG.md")
     ex = EXC.get(a, {})
+    bar = has(r"cpos_theme|api->theme")  # barra superior y colores del tema del usuario
     # Del usado como "volver": un uso de Del seguido (3 lineas) de una accion de salida de pantalla
     dbk = False
     for fpath in files:
@@ -41,7 +42,7 @@ for a in apps:
     def f(b, col):
         if b: return "."
         return "ok*" if col in ex else "NO"
-    row = [f(ud, "ud"), f(lr, "lr"), f(ent, "ent"), f(back, "back"), f(ver, "ver"), fn, f(icon, "icon"), f(rd, "readme"), f(lg, "log"), f(not dbk, "dbk")]
+    row = [f(ud, "ud"), f(lr, "lr"), f(ent, "ent"), f(back, "back"), f(ver, "ver"), fn, f(icon, "icon"), f(rd, "readme"), f(lg, "log"), f(not dbk, "dbk"), f(bar, "bar")]
     bad += row.count("NO")
-    print(f"{a:<16} {row[0]:<2} {row[1]:<2} {row[2]:<3} {row[3]:<4} {row[4]:<3} {row[5]:<3} {row[6]:<4} {row[7]:<6} {row[8]:<3} {row[9]:<3}")
+    print(f"{a:<16} {row[0]:<2} {row[1]:<2} {row[2]:<3} {row[3]:<4} {row[4]:<3} {row[5]:<3} {row[6]:<4} {row[7]:<6} {row[8]:<3} {row[9]:<3} {row[10]:<3}")
 print(f"-- {bad} huecos (heurística; ok* = excepción justificada en ui_audit_exceptions.json).")

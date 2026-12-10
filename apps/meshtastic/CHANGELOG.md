@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.7
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Radio, GPS y MQTT se muestran en tinta de la barra (apagado = tenue).
+
 ## 0.2.6
 - Teclas unificadas: Esc (`) cierra el detalle de nodo y cancela la edición de config; Del solo borra texto.
 

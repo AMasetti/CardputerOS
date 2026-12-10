@@ -6,6 +6,7 @@
 
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <WiFi.h>
 #include <vector>
 
@@ -34,14 +35,7 @@ static Robot *robot = nullptr;
 
 void drawHud(const char *left, const char *right)
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextColor(C_ACCENT, C_HUD);
-    canvas.setTextDatum(middle_left);
-    canvas.drawString(left, 4, HUD_H / 2);
-    canvas.setTextColor(C_DIM, C_HUD);
-    canvas.setTextDatum(middle_right);
-    canvas.drawString(right, SCREEN_W - 4, HUD_H / 2);
+    cpos::topBar(canvas, HUD_H, left, nullptr, right);
 }
 
 // --- escaneo ---------------------------------------------------------------------------------
@@ -205,11 +199,12 @@ void setup()
     M5Cardputer.Display.setRotation(1);
     canvas.setColorDepth(16);
     canvas.createSprite(SCREEN_W, SCREEN_H);
-    C_BG = canvas.color565(10, 12, 18);
-    C_HUD = canvas.color565(26, 30, 44);
-    C_TEXT = canvas.color565(225, 228, 238);
-    C_DIM = canvas.color565(120, 126, 145);
-    C_ACCENT = canvas.color565(255, 140, 40);
+    const cpos_theme_t thm = cpos::theme();  // colores elegidos en System > Appearance
+    C_BG = thm.bg;
+    C_HUD = thm.panel;
+    C_TEXT = thm.txt;
+    C_DIM = thm.dim;
+    C_ACCENT = thm.acc;
     C_OK = canvas.color565(80, 220, 120);
     C_WARN = canvas.color565(255, 200, 60);
     C_ERR = canvas.color565(230, 60, 60);

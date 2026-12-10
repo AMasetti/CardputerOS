@@ -10,22 +10,24 @@
 #include "nvs.h"
 #include "loader.h"
 
-#define C_BG gfx_rgb(4, 10, 20)
-#define C_TXT gfx_rgb(215, 245, 252)
-#define C_DIM gfx_rgb(80, 130, 150)
-#define C_ACC gfx_rgb(64, 228, 255)     /* cyan: the one accent color */
-#define C_EDGE gfx_rgb(24, 100, 130)    /* dim cyan outlines */
-#define C_PILL gfx_rgb(8, 24, 42)
-#define C_INK gfx_rgb(64, 228, 255)
-#define C_COL gfx_rgb(8, 24, 42)
-#define C_TILE gfx_rgb(10, 30, 52)
-#define C_TILE_DIM gfx_rgb(7, 20, 36)
 
-#define CX 136     /* carousel center (right of the modifier column) */
+#define CX 120     /* carousel center */
 #define CY 60
 #define STEP 70    /* distance between tiles */
 #define BIG 58
 #define SMALL 42
+
+#include "theme.h"
+#define C_BG (cpos_theme()->bg)
+#define C_TXT (cpos_theme()->txt)
+#define C_DIM (cpos_theme()->dim)
+#define C_ACC (cpos_theme()->acc)
+#define C_EDGE (cpos_theme()->edge)
+#define C_PILL (cpos_theme()->bar)                 /* the status bar is solid, filled with the accent */
+#define C_INK (cpos_theme()->bar_ink)
+#define C_COL (cpos_theme()->panel)
+#define C_TILE (cpos_theme()->panel)
+#define C_TILE_DIM th_mix(cpos_theme()->bg, cpos_theme()->panel, 60)
 
 static cpos_gfx_api_t G;
 
@@ -142,12 +144,11 @@ static void draw_tile(const launcher_item_t *it, int x, int y, int size, int foc
 }
 
 static void draw_status(void) {
-    gfx_round_rect(ui_cv, 34, 3, 203, 17, 8, C_PILL, 1);
-    gfx_round_rect(ui_cv, 34, 3, 203, 17, 8, C_EDGE, 0);
+    gfx_round_rect(ui_cv, 3, 3, 234, 17, 8, C_PILL, 1);
     /* wifi */
-    uint16_t wc = cpos_wifi_is_connected() ? C_INK : C_EDGE;
-    for (int i = 0; i < 3; i++) G.arc(ui_cv, 50, 16, 9 - i * 3 - 1, 9 - i * 3, 225, 315, wc, 1);
-    G.circle(ui_cv, 50, 15, 1, wc, 1);
+    uint16_t wc = cpos_wifi_is_connected() ? C_INK : th_mix(C_PILL, C_INK, 40);
+    for (int i = 0; i < 3; i++) G.arc(ui_cv, 19, 16, 9 - i * 3 - 1, 9 - i * 3, 225, 315, wc, 1);
+    G.circle(ui_cv, 19, 15, 1, wc, 1);
     /* local time once it was fetched from the network; until then, time since power on */
     char t[12];
     if (cpos_time_valid()) {
@@ -162,37 +163,21 @@ static void draw_status(void) {
     gfx_set_font(ui_cv, CPOS_FONT_JP12);
     gfx_set_text_datum(ui_cv, 5);
     gfx_set_text_color(ui_cv, C_INK, 0, 0);
-    gfx_draw_string(ui_cv, t, 136, 11);
+    gfx_draw_string(ui_cv, t, 120, 11);
     /* battery */
     int pct = hal_batt_pct();
     if (pct < 0) pct = 0;
     if (pct > 100) pct = 100;
     gfx_round_rect(ui_cv, 202, 6, 26, 11, 3, C_INK, 0);
     gfx_fill_rect(ui_cv, 228, 9, 2, 5, C_INK);
-    gfx_fill_rect(ui_cv, 204, 8, 22 * pct / 100, 7, hal_batt_charging() ? gfx_rgb(80, 220, 120) : pct < 20 ? gfx_rgb(255, 80, 80) : C_ACC);
-}
-
-static void draw_mods(const cpos_kbd_t *k) {
-    static const char *lab[] = {"Aa", "fn", "ctrl", "opt", "alt"};
-    int on[] = {k->shift, k->fn, k->ctrl, k->opt, k->alt};
-    gfx_round_rect(ui_cv, 3, 3, 27, 129, 9, C_COL, 1);
-    gfx_round_rect(ui_cv, 3, 3, 27, 129, 9, C_EDGE, 0);
-    gfx_set_font(ui_cv, CPOS_FONT_JP12);
-    gfx_set_text_datum(ui_cv, 5);
-    for (int i = 0; i < 5; i++) {
-        int y = 17 + i * 25;
-        if (on[i]) gfx_round_rect(ui_cv, 5, y - 9, 23, 18, 5, C_ACC, 1);
-        gfx_set_text_color(ui_cv, on[i] ? C_BG : C_DIM, 0, 0);
-        gfx_draw_string(ui_cv, lab[i], 16, y);
-    }
+    gfx_fill_rect(ui_cv, 204, 8, 22 * pct / 100, 7, C_INK);
 }
 
 /* anim: -1..1, where the tiles sit relative to their final place (for the slide) */
-static void draw_carousel(const launcher_item_t *items, int n, int sel, float anim, const cpos_kbd_t *k) {
+static void draw_carousel(const launcher_item_t *items, int n, int sel, float anim) {
     gfx_fill(ui_cv, C_BG);
     draw_status();
-    draw_mods(k);
-    gfx_set_clip(ui_cv, 33, 22, 207, 113);
+    gfx_set_clip(ui_cv, 0, 22, 240, 113);
     /* far tiles first so the focused one is drawn on top */
     for (int d = 3; d >= 0; d--) {
         for (int sgn = -1; sgn <= 1; sgn += 2) {
@@ -241,17 +226,16 @@ static void draw_carousel(const launcher_item_t *items, int n, int sel, float an
 /* ---- grid: 4 x 2 icons, scrolls by rows ------------------------------------------------ */
 #define GCOLS 4
 #define GROWS 2
-#define GW 51      /* cell width: 4 * 51 = 204 fits right of the modifier column */
+#define GW 58      /* cell width: 4 * 58 = 232 */
 #define GH 55
-#define GX0 34
+#define GX0 4
 #define GY0 22
 #define GICON 34
 
-static void draw_grid(const launcher_item_t *items, int n, int sel, int top, const cpos_kbd_t *k) {
+static void draw_grid(const launcher_item_t *items, int n, int sel, int top) {
     gfx_fill(ui_cv, C_BG);
     draw_status();
-    draw_mods(k);
-    gfx_set_clip(ui_cv, 33, 22, 207, 113);
+    gfx_set_clip(ui_cv, 0, 22, 240, 113);
     gfx_set_font(ui_cv, CPOS_FONT_JP12);
     for (int r = 0; r < GROWS; r++) {
         for (int c = 0; c < GCOLS; c++) {
@@ -306,26 +290,23 @@ static void grid_save(void) {
     }
 }
 
-static void draw(const launcher_item_t *items, int n, int sel, float anim, const cpos_kbd_t *k) {
-    if (!s_grid) { draw_carousel(items, n, sel, anim, k); return; }
+static void draw(const launcher_item_t *items, int n, int sel, float anim) {
+    if (!s_grid) { draw_carousel(items, n, sel, anim); return; }
     int row = sel / GCOLS, rows = (n + GCOLS - 1) / GCOLS;
     static int top;
     if (row < top) top = row;
     if (row >= top + GROWS) top = row - GROWS + 1;
     if (top > rows - GROWS) top = rows > GROWS ? rows - GROWS : 0;
-    draw_grid(items, n, sel, top, k);
+    draw_grid(items, n, sel, top);
 }
 
 int ui_launcher(const launcher_item_t *items, int n, int sel) {
     if (!G.arc) gfx_fill_api(&G);
     if (s_grid < 0) grid_load();
     if (sel < 0 || sel >= n) sel = 0;
-    cpos_kbd_t k, shown;
-    hal_kbd_get(&k);
-    shown = k;
     int64_t shown_min = -1;
     int shown_wifi = -1;
-    draw(items, n, sel, 0, &k);
+    draw(items, n, sel, 0);
     for (;;) {
         int key = ui_key(80);
         int dir = 0;
@@ -333,8 +314,7 @@ int ui_launcher(const launcher_item_t *items, int n, int sel) {
             s_grid = !s_grid;
             grid_save();
             cpos_ui_beep(1800, 14);
-            hal_kbd_get(&k);
-            draw(items, n, sel, 0, &k);
+            draw(items, n, sel, 0);
             continue;
         }
         if (s_grid && n > 1 && (key == UI_UP || key == UI_DOWN || key == UI_LEFT || key == UI_RIGHT)) {
@@ -344,8 +324,7 @@ int ui_launcher(const launcher_item_t *items, int n, int sel) {
             else if (key == UI_UP) t = sel >= GCOLS ? sel - GCOLS : sel;
             else t = sel + GCOLS < n ? sel + GCOLS : (sel / GCOLS < (n - 1) / GCOLS ? n - 1 : sel);
             if (t != sel) { sel = t; cpos_ui_beep(2400, 14); }
-            hal_kbd_get(&k);
-            draw(items, n, sel, 0, &k);
+            draw(items, n, sel, 0);
             continue;
         }
         if (key == UI_RIGHT || key == UI_DOWN) dir = 1;
@@ -354,20 +333,16 @@ int ui_launcher(const launcher_item_t *items, int n, int sel) {
         if (dir && n > 1) {
             sel = (sel + dir + n) % n;
             cpos_ui_beep(2400, 14);
-            hal_kbd_get(&k);
-            for (int f = 3; f >= 0; f--) draw(items, n, sel, dir * f / 4.0f, &k);
+            for (int f = 3; f >= 0; f--) draw(items, n, sel, dir * f / 4.0f);
             continue;
         }
         /* idle: redraw only when something on screen changed */
-        hal_kbd_get(&k);
         int64_t min = cpos_time_valid() ? time(NULL) / 60 : esp_timer_get_time() / 60000000;
         int wifi = cpos_wifi_is_connected();
-        if (k.shift != shown.shift || k.fn != shown.fn || k.ctrl != shown.ctrl || k.opt != shown.opt ||
-            k.alt != shown.alt || min != shown_min || wifi != shown_wifi) {
-            shown = k;
+        if (min != shown_min || wifi != shown_wifi) {
             shown_min = min;
             shown_wifi = wifi;
-            draw(items, n, sel, 0, &k);
+            draw(items, n, sel, 0);
         }
     }
 }

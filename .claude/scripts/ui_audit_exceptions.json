@@ -3,13 +3,15 @@
     "ud": "badge: cualquier tecla alterna la vista",
     "lr": "idem",
     "ent": "idem",
-    "back": "sin pantallas anidadas"
+    "back": "sin pantallas anidadas",
+    "bar": "badge: QR y logo, sin barra superior"
   },
   "ram-probe": {
     "ud": "diagnóstico sin interacción",
     "lr": "idem",
     "ent": "idem",
-    "back": "idem"
+    "back": "idem",
+    "bar": "diagnóstico sin interfaz"
   },
   "wardriving": {
     "ud": "dashboard por atajos de letra (b l g r s h), sin listas",
@@ -24,18 +26,15 @@
   "skypointer": {
     "ud": "apuntado por IMU; ',' '.' ajustan rumbo (ver README)",
     "lr": "idem",
-    "back": "sin menús anidados"
-  },
-  "skypointer-lite": {
-    "ud": "idem skypointer",
-    "lr": "idem",
-    "back": "idem"
+    "back": "sin menús anidados",
+    "bar": "carta celeste a pantalla completa, sin barra superior"
   },
   "meshtastic-ble": {
     "ud": "sin interfaz: el teléfono es la pantalla",
     "lr": "idem",
     "ent": "idem",
-    "back": "idem"
+    "back": "idem",
+    "bar": "sin interfaz: el teléfono es la pantalla"
   },
   "led-rc": {
     "back": "pantalla única, sin niveles; Fn+` sale"
@@ -47,6 +46,7 @@
     "lr": "solo `;` `.` para elegir región; `l` repite"
   },
   "compass": {
-    "back": "vistas cíclicas con Tab/m, sin niveles anidados; Del borra el punto elegido"
+    "back": "vistas cíclicas con Tab/m, sin niveles anidados; Del borra el punto elegido",
+    "bar": "pantalla completa de brújula, sin barra superior"
   }
 }

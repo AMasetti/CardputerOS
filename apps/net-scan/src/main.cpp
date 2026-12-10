@@ -13,6 +13,7 @@
 
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <SD.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -475,18 +476,19 @@ static void text(const char *s, int x, int y, uint16_t c, uint16_t bg)
 
 static void drawHud()
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
+    const cpos_theme_t t = cpos::theme();
+    canvas.fillRect(0, 0, SCREEN_W, HUD_H, t.bar);
     canvas.setFont(&fonts::Font0);
     canvas.setTextSize(1);
     static const char *names[3] = {"WiFi", "Net", "Hosts"};
     int x = 6;
     for (int i = 0; i < 3; i++) {
-        text(names[i], x, 4, i == tab ? C_ACC : C_DIM, C_HUD);
-        if (i == tab) canvas.fillRect(x, 13, (int)strlen(names[i]) * 6, 2, C_ACC);
+        text(names[i], x, 4, i == tab ? t.bar_ink : cpos::mix(t.bar, t.bar_ink, 55), t.bar);
+        if (i == tab) canvas.fillRect(x, 13, (int)strlen(names[i]) * 6, 2, t.bar_ink);
         x += (int)strlen(names[i]) * 6 + 14;
     }
     canvas.setTextDatum(top_right);
-    canvas.setTextColor(C_DIM, C_HUD);
+    canvas.setTextColor(cpos::mix(t.bar, t.bar_ink, 70), t.bar);
     canvas.drawString("v" APP_VERSION, SCREEN_W - 4, 4);
 }
 
@@ -701,15 +703,16 @@ void setup()
     canvas.setColorDepth(16);
     canvas.createSprite(SCREEN_W, SCREEN_H);
 
-    C_BG = canvas.color565(4, 10, 20);
-    C_HUD = canvas.color565(10, 28, 44);
-    C_TEXT = canvas.color565(225, 235, 240);
-    C_DIM = canvas.color565(110, 140, 160);
-    C_ACC = canvas.color565(64, 228, 255);
-    C_OK = canvas.color565(80, 220, 120);
-    C_WARN = canvas.color565(255, 170, 50);
-    C_BAD = canvas.color565(240, 80, 70);
-    C_SEL = canvas.color565(14, 50, 72);
+    const cpos_theme_t thm = cpos::theme();  // colores elegidos en System > Appearance
+    C_BG = thm.bg;
+    C_HUD = thm.panel;
+    C_TEXT = thm.txt;
+    C_DIM = thm.dim;
+    C_ACC = thm.acc;
+    C_OK = thm.ok;
+    C_WARN = thm.warn;
+    C_BAD = thm.err;
+    C_SEL = thm.sel;
 
     openOui();
     NET.mode(1);

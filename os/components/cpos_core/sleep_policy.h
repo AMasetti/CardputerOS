@@ -1,6 +1,6 @@
 /* Deep-sleep policy: pure logic, no ESP-IDF dependency (host-tested in sdk/tests/sleep_policy_test.cpp).
    The OS goes to deep sleep after the user stops touching the keyboard for the configured time. A running
-   app is only put to sleep when "Sleep in apps" is on, so loggers (wardriving, karting, a mesh node)
+   app is only put to sleep when "Sleep in apps" is on, so loggers (wardriving, a mesh node)
    are never cut off by default; downloads and OS updates hold the sleep back. */
 #pragma once
 #include <stdint.h>

@@ -23,10 +23,11 @@
 
 #define DEFAULT_REPO "AMasetti/CardputerOS"
 #define APPS_DIR "/sdcard/apps"
-#define C_ACC gfx_rgb(64, 228, 255)
-#define C_OK gfx_rgb(80, 220, 120)
-#define C_ERR gfx_rgb(255, 90, 90)
-#define C_DIM gfx_rgb(80, 130, 150)
+#include "theme.h"
+#define C_ACC (cpos_theme()->acc)
+#define C_OK (cpos_theme()->ok)
+#define C_ERR (cpos_theme()->err)
+#define C_DIM (cpos_theme()->dim)
 
 static const char *TAG = "store";
 static char s_repo[48];

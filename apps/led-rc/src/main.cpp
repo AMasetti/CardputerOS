@@ -16,6 +16,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <esp_timer.h>
 
@@ -188,18 +189,7 @@ static void shortcut(const char *label)
 // --- Dibujo --------------------------------------------------------------------------------
 static void drawHud()
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextSize(1);
-    canvas.setTextDatum(middle_left);
-    canvas.setTextColor(C_ACCENT, C_HUD);
-    canvas.drawString("LED RC", 4, HUD_H / 2);
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(C_TEXT, C_HUD);
-    canvas.drawString(REMOTES[remoteIdx].label, SCREEN_W / 2, HUD_H / 2);
-    canvas.setTextDatum(middle_right);
-    canvas.setTextColor(C_DIM, C_HUD);
-    canvas.drawString("v" APP_VERSION, SCREEN_W - 4, HUD_H / 2);
+    cpos::topBar(canvas, HUD_H, "LED RC", REMOTES[remoteIdx].label, "v" APP_VERSION);
 }
 
 static void drawFooter(const char *text)
@@ -362,11 +352,13 @@ void setup()
     canvas.setColorDepth(16);
     canvas.createSprite(SCREEN_W, SCREEN_H);
 
-    C_BG = canvas.color565(12, 12, 16);
-    C_HUD = canvas.color565(34, 30, 38);
-    C_TEXT = canvas.color565(225, 225, 230);
-    C_DIM = canvas.color565(120, 120, 130);
-    C_ACCENT = canvas.color565(255, 190, 40);
+    const cpos_theme_t thm = cpos::theme();  // colores elegidos en System > Appearance
+
+    C_BG = thm.bg;
+    C_HUD = thm.panel;
+    C_TEXT = thm.txt;
+    C_DIM = thm.dim;
+    C_ACCENT = thm.acc;
     C_IR = canvas.color565(200, 60, 255);
     C_GRAY = canvas.color565(70, 70, 82);
 

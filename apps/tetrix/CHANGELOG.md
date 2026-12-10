@@ -1,5 +1,8 @@
 # Changelog — Tetrix
 
+## 0.1.4
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): tetrix.high_score, tetrix.sound.
 

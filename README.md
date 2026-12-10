@@ -62,7 +62,6 @@ Install any of these from the on-device store (or copy the `.elf` to `/apps/` on
 | [`tv-b-gone`](apps/tv-b-gone) | Turns TVs off over infrared |
 | [`tuner`](apps/tuner) | Microphone tuner with cents meter and guitar/bass tunings |
 | [`compass`](apps/compass) | IMU compass with a 3D wind-rose view; with the Cap LoRa-1262, GPS speed/altitude/satellites and bearing and distance to saved points and Meshtastic nodes |
-| [`karting`](apps/karting) | GPS-less kart telemetry from the IMU: laps and g-forces |
 | [`snake`](apps/snake), [`tetrix`](apps/tetrix) | Classic games, built for the 240x135 screen |
 | [`ekoparty-badge`](apps/ekoparty-badge) | Conference badge with a QR code |
 
@@ -102,9 +101,13 @@ Keys in the OS menus: `;` up, `.` down, `,` left, `/` right, Enter select, `` ` 
 
 You can also copy `.elf` files to `/apps/` on the card yourself.
 
+**Appearance.** In **System > Appearance** pick a theme (Navy, Black, Graphite or Light) and an accent colour (cyan, yellow,
+green, orange, red, magenta, blue or white). The top bar of every screen and every app is solid in the accent colour, and
+apps built for OS 0.12.0 follow the same colours. The choice applies while you move through it, Enter saves and `` ` `` undoes.
+
 **Sleep.** In **System > Sleep after** pick 1, 2, 5, 10, 15 or 30 minutes (default: off). After that long without
 touching the keyboard the device goes into deep sleep (display and radios off); any key or the G0 button wakes it, and
-the OS starts again at the launcher. While an app runs the device does **not** sleep, so loggers (wardriving, karting,
+the OS starts again at the launcher. While an app runs the device does **not** sleep, so loggers (wardriving,
 a mesh node) are never cut off; turn on **Sleep in apps** to let it sleep there too (the app is closed first). Downloads
 and OS updates in the store hold the sleep back. **Sleep now** sleeps immediately.
 

@@ -26,7 +26,7 @@ extern "C" {
 #endif
 
 #define CPOS_ABI_MAJOR 1
-#define CPOS_ABI_MINOR 9
+#define CPOS_ABI_MINOR 10
 
 /* ---- permissions (declared in the app header) ----------------------------- */
 #define CPOS_PERM_SD        (1u << 0)
@@ -417,6 +417,30 @@ typedef struct {
     uintptr_t reserved[5];
 } cpos_netx_api_t;
 
+/* ---- interface theme (minor 10) --------------------------------------------- */
+/* The look the user picked in System > Appearance, as RGB565. An app that draws its top bar and
+   highlights from these follows the user's colour and theme. Read it again on every frame you draw:
+   it can change while the app runs only through the launcher, so a copy per launch is also fine. */
+typedef struct {
+    uint16_t bg;       /* screen background */
+    uint16_t panel;    /* cards, rows, boxes */
+    uint16_t edge;     /* outlines */
+    uint16_t sel;      /* highlighted row or tile background */
+    uint16_t txt;      /* main text */
+    uint16_t dim;      /* secondary text */
+    uint16_t acc;      /* accent colour chosen by the user (highlights, selection) */
+    uint16_t bar;      /* fill of the top bar (the accent) */
+    uint16_t bar_ink;  /* text and icons on the top bar: dark or light, whichever reads on bar */
+    uint16_t ok, warn, err;
+    uint8_t theme;     /* index of the background theme */
+    uint8_t accent;    /* index of the accent colour */
+} cpos_theme_t;
+
+typedef struct {
+    void (*get)(cpos_theme_t *out);
+    uintptr_t reserved[3];
+} cpos_theme_api_t;
+
 /* ---- the table ------------------------------------------------------------------- */
 struct cpos_api {
     uint32_t abi_major;
@@ -463,6 +487,8 @@ struct cpos_api {
     cpos_ble_srv_api_t ble_srv;
     /* minor 9 */
     cpos_netx_api_t netx;
+    /* minor 10 */
+    cpos_theme_api_t theme;
 };
 
 #ifdef __cplusplus

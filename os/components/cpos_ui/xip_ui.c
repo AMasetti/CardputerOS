@@ -10,7 +10,8 @@
 #include <string.h>
 #include <strings.h>
 
-#define C_ACC gfx_rgb(64, 228, 255)
+#include "theme.h"
+#define C_ACC (cpos_theme()->acc)
 
 static void convert_all(void) {
     DIR *d = opendir("/sdcard/apps");

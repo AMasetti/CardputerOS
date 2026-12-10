@@ -13,31 +13,34 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#define C_BG gfx_rgb(4, 10, 20)
-#define C_HDR gfx_rgb(8, 24, 42)
-#define C_ACC gfx_rgb(64, 228, 255)
-#define C_TXT 0xFFFF
-#define C_DIM gfx_rgb(80, 130, 150)
-#define C_OK gfx_rgb(80, 220, 120)
-#define C_ERR gfx_rgb(255, 90, 90)
-#define C_SEL gfx_rgb(10, 40, 66)
+#include "theme.h"
+#define C_BG (cpos_theme()->bg)
+#define C_HDR (cpos_theme()->panel)
+#define C_ACC (cpos_theme()->acc)
+#define C_TXT (cpos_theme()->txt)
+#define C_DIM (cpos_theme()->dim)
+#define C_OK (cpos_theme()->ok)
+#define C_ERR (cpos_theme()->err)
+#define C_SEL (cpos_theme()->sel)
+#define C_BAR (cpos_theme()->bar)
+#define C_BAR_INK (cpos_theme()->bar_ink)
 
 static const char *TAG = "ui";
 cpos_canvas_t *ui_cv;
 
 void ui_present(void) { gfx_push(ui_cv, NULL, 0, 0, -1); }
 
+/* the top bar: solid, filled with the user's accent colour, text in the ink that reads on it */
 void ui_header(const char *title) {
-    gfx_fill_rect(ui_cv, 0, 0, 240, 20, C_HDR);
+    gfx_fill_rect(ui_cv, 0, 0, 240, 20, C_BAR);
     gfx_set_font(ui_cv, CPOS_FONT_JP12);
     gfx_set_text_datum(ui_cv, 4);
-    gfx_set_text_color(ui_cv, C_ACC, 0, 0);
+    gfx_set_text_color(ui_cv, C_BAR_INK, 0, 0);
     gfx_draw_string(ui_cv, title, 6, 10);
     char r[40];
     static const char *const chg_mark[] = {"", "+", "="}; /* + charging, = full */
     snprintf(r, sizeof(r), "%s %s%d%%", cpos_wifi_is_connected() ? "wifi" : "    ", chg_mark[hal_batt_charging() % 3], hal_batt_pct());
     gfx_set_text_datum(ui_cv, 6);
-    gfx_set_text_color(ui_cv, cpos_wifi_is_connected() ? C_OK : C_DIM, 0, 0);
     gfx_draw_string(ui_cv, r, 236, 10);
 }
 
@@ -409,7 +412,7 @@ static void sleep_labels(ui_item_t *after, ui_item_t *apps) {
 static void system_screen(void) {
     char latest[16] = "";
     const esp_app_desc_t *d = esp_app_get_description();
-    ui_item_t it[15];
+    ui_item_t it[18];
     int n = 0;
     snprintf(it[n].left, 48, "OS version"); snprintf(it[n].right, 24, "%.20s", d->version); it[n].color = 0; n++;
     snprintf(it[n].left, 48, "Free heap"); snprintf(it[n].right, 24, "%u KB", (unsigned)(esp_get_free_heap_size() / 1024)); it[n].color = 0; n++;
@@ -427,6 +430,8 @@ static void system_screen(void) {
     snprintf(it[n].left, 48, "Sleep now"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     int in_item = n;
     snprintf(it[n].left, 48, "Intents..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
+    int ap_item = n;
+    snprintf(it[n].left, 48, "Appearance..."); snprintf(it[n].right, 24, "%s %s", cpos_theme_name(cpos_theme()->theme), cpos_accent_name(cpos_theme()->accent)); it[n].color = C_ACC; n++;
     int xp_item = n;
     snprintf(it[n].left, 48, "XIP lab..."); it[n].right[0] = 0; it[n].color = C_ACC; n++;
     snprintf(it[n].left, 48, "Reboot"); it[n].right[0] = 0; it[n].color = C_ACC; n++;
@@ -462,6 +467,10 @@ static void system_screen(void) {
             cpos_sleep_now();
         } else if (s == in_item) {
             intents_screen();
+        } else if (s == ap_item) {
+            appearance_screen();
+            snprintf(it[ap_item].right, 24, "%s %s", cpos_theme_name(cpos_theme()->theme), cpos_accent_name(cpos_theme()->accent));
+            for (int i = 0; i < n; i++) if (it[i].color) it[i].color = C_ACC; /* items keep the colour they were made with */
         } else if (s == xp_item) {
             xip_screen();
         } else if (s == n - 1) {

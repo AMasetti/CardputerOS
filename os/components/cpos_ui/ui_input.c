@@ -5,10 +5,11 @@
 #include "freertos/task.h"
 #include <string.h>
 
-#define C_BG gfx_rgb(4, 10, 20)
-#define C_ACC gfx_rgb(64, 228, 255)
-#define C_TXT 0xFFFF
-#define C_DIM gfx_rgb(80, 130, 150)
+#include "theme.h"
+#define C_BG (cpos_theme()->bg)
+#define C_ACC (cpos_theme()->acc)
+#define C_TXT (cpos_theme()->txt)
+#define C_DIM (cpos_theme()->dim)
 
 /* Key press events with auto-repeat, built from the keyboard snapshot. */
 int ui_key(int timeout_ms) {

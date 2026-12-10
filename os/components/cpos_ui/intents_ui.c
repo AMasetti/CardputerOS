@@ -14,8 +14,9 @@
 #include <string.h>
 #include <time.h>
 
-#define C_ACC gfx_rgb(64, 228, 255)
-#define C_OK gfx_rgb(80, 220, 120)
+#include "theme.h"
+#define C_ACC (cpos_theme()->acc)
+#define C_OK (cpos_theme()->ok)
 
 typedef struct { char name[32]; char app[24]; char path[96]; } entry_t;
 #define MAX_ENTRIES 80

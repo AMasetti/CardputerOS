@@ -16,6 +16,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <math.h>
 #include <algorithm>
@@ -302,23 +303,16 @@ static void drawMeter(float cents, bool active, uint16_t color)
 
 static void drawHeader()
 {
-    spr.fillRect(0, 0, 240, 16, C_PANEL);
-    spr.setFont(&fonts::lgfxJapanGothicP_12);
-    spr.setTextDatum(textdatum_t::middle_left);
-    spr.setTextColor(C_TEXT);
-    spr.drawString(tuning().name, 4, 8);
-
-    spr.setTextDatum(textdatum_t::middle_right);
-    spr.setTextColor(a4 == 440 ? C_DIM : C_YELLOW);
+    const cpos_theme_t t = cpos::theme();
     char buf[16];
     snprintf(buf, sizeof(buf), "A4 %d", a4);
-    spr.drawString(buf, 236, 8);
+    cpos::topBar(spr, 16, tuning().name, nullptr, buf, &fonts::lgfxJapanGothicP_12);
 
-    // Vúmetro del micrófono.
+    // Vúmetro del micrófono, en tinta de la barra para que se lea con cualquier color.
     int w = spr.textWidth(buf);
     int lx = 236 - w - 26;
-    spr.fillRect(lx, 5, 20, 6, C_BG);
-    spr.fillRect(lx, 5, (int)(20 * level), 6, level > 0.85f ? C_RED : C_ACCENT);
+    spr.fillRect(lx, 5, 20, 6, cpos::mix(t.bar, t.bar_ink, 30));
+    spr.fillRect(lx, 5, (int)(20 * level), 6, level > 0.85f ? t.err : t.bar_ink);
 }
 
 static void drawStrings(int heard)

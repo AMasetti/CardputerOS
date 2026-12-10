@@ -17,6 +17,7 @@
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -339,18 +340,7 @@ static void beginInput(InputFor f, const String &title)
 // --- Dibujo -----------------------------------------------------------------------------------------------
 static void drawHud(const char *center, const char *right)
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextSize(1);
-    canvas.setTextDatum(middle_left);
-    canvas.setTextColor(C_ACCENT, C_HUD);
-    canvas.drawString("WIZ RC", 4, HUD_H / 2);
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(C_TEXT, C_HUD);
-    canvas.drawString(center, SCREEN_W / 2 + 10, HUD_H / 2);
-    canvas.setTextDatum(middle_right);
-    canvas.setTextColor(C_DIM, C_HUD);
-    canvas.drawString(right, SCREEN_W - 4, HUD_H / 2);
+    cpos::topBar(canvas, HUD_H, "WIZ RC", center, right);
 }
 
 static void drawFooter(const char *text)
@@ -788,11 +778,13 @@ void setup()
     canvas.setColorDepth(16);
     canvas.createSprite(SCREEN_W, SCREEN_H);
 
-    C_BG = canvas.color565(12, 12, 16);
-    C_HUD = canvas.color565(30, 34, 42);
-    C_TEXT = canvas.color565(225, 225, 230);
-    C_DIM = canvas.color565(120, 120, 130);
-    C_ACCENT = canvas.color565(255, 196, 64);
+    const cpos_theme_t thm = cpos::theme();  // colores elegidos en System > Appearance
+
+    C_BG = thm.bg;
+    C_HUD = thm.panel;
+    C_TEXT = thm.txt;
+    C_DIM = thm.dim;
+    C_ACCENT = thm.acc;
     C_RED = canvas.color565(235, 70, 60);
     C_ON = canvas.color565(80, 210, 110);
     C_OFF = canvas.color565(50, 50, 58);

@@ -46,5 +46,8 @@ void intents_screen(void);
 int ui_run_intent(const char *path, const char *name, const char *args, char *value, size_t vmax, uint32_t timeout_ms);
 int cpos_intent_os(const char *name, const char *args, char *value, size_t vmax);
 
+/* Appearance (theme_ui.c): System > Appearance, theme and accent colour */
+void appearance_screen(void);
+
 /* XIP lab (xip_ui.c): System > XIP lab */
 void xip_screen(void);

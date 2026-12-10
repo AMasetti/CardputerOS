@@ -1,5 +1,6 @@
 /* The ABI table: system services, memory/file tracking, and the libc forwarding table. */
 #include "app_ctx.h"
+#include "theme.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -302,6 +303,7 @@ const cpos_api_t *cpos_api_get(void) {
         cpos_media_fill(&s_api_rw.media);
         cpos_intent_fill(&s_api_rw.intent);
         cpos_netx_fill(&s_api_rw.netx);
+        cpos_theme_fill(&s_api_rw.theme);
         cpos_lora_fill(&s_api_rw.lora);
         extern void cpos_gpio_fill(cpos_gpio_api_t *);
         cpos_gpio_fill(&s_api_rw.gpio);

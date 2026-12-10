@@ -16,6 +16,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 
 #ifndef APP_VERSION
@@ -335,16 +336,7 @@ static inline int cellSY(int x) { return BOARD_Y + (W - 1 - x) * CELL; }
 
 static void drawHud()
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextSize(1);
-    canvas.setTextColor(C_TEXT, C_HUD);
-    canvas.setTextDatum(middle_left);
-    canvas.drawString("TETRIX", 4, HUD_H / 2);
-    canvas.setTextDatum(middle_center);
-    canvas.drawString(String("Puntos ") + score, SCREEN_W / 2, HUD_H / 2);
-    canvas.setTextDatum(middle_right);
-    canvas.drawString(String("Record ") + highScore, SCREEN_W - 4, HUD_H / 2);
+    cpos::topBar(canvas, HUD_H, "TETRIX", (String("Puntos ") + score).c_str(), (String("Record ") + highScore).c_str());
 }
 
 static void drawBoard()

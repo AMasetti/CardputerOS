@@ -18,6 +18,7 @@
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
@@ -48,8 +49,6 @@ static constexpr uint16_t C_BG = rgb(255, 255, 255);
 static constexpr uint16_t C_TEXT = rgb(0, 0, 0);
 static constexpr uint16_t C_DIM = rgb(110, 112, 118);
 static constexpr uint16_t C_LINE = rgb(160, 162, 168);
-static constexpr uint16_t C_HEAD1 = rgb(250, 250, 252);
-static constexpr uint16_t C_HEAD2 = rgb(196, 200, 208);
 static constexpr uint16_t C_SEL1 = rgb(90, 160, 245);
 static constexpr uint16_t C_SEL2 = rgb(25, 95, 210);
 static constexpr uint16_t C_MOVE1 = rgb(255, 180, 70);
@@ -408,13 +407,12 @@ static void iconRepeat(int x, int y, uint16_t c, bool one)
     }
 }
 
-static void iconBattery(int x, int y)
+static void iconBattery(int x, int y, uint16_t ink)
 {
     if (battery < 0) return;
-    uint16_t c = battery <= 20 ? rgb(220, 40, 30) : rgb(60, 170, 60);
-    canvas.drawRect(x, y, 18, 9, C_TEXT);
-    canvas.fillRect(x + 18, y + 2, 2, 5, C_TEXT);
-    canvas.fillRect(x + 2, y + 2, std::max(1, 14 * std::min(battery, 100) / 100), 5, c);
+    canvas.drawRect(x, y, 18, 9, ink);
+    canvas.fillRect(x + 18, y + 2, 2, 5, ink);
+    canvas.fillRect(x + 2, y + 2, std::max(1, 14 * std::min(battery, 100) / 100), 5, ink);
 }
 
 static void drawNote(int x, int y, int s)
@@ -433,18 +431,18 @@ static void drawNote(int x, int y, int s)
 // --- Dibujo: pantallas ------------------------------------------------------------
 static void drawHeader(const std::string &title)
 {
-    gradient(0, 0, W, HEAD_H - 1, C_HEAD1, C_HEAD2);
-    canvas.drawFastHLine(0, HEAD_H - 1, W, C_LINE);
+    const cpos_theme_t t = cpos::theme();
+    canvas.fillRect(0, 0, W, HEAD_H, t.bar);
     canvas.setFont(FONT);
     canvas.setTextDatum(middle_center);
-    canvas.setTextColor(C_TEXT);
+    canvas.setTextColor(t.bar_ink);
     canvas.drawString(ellipsize(title, 160).c_str(), W / 2, HEAD_H / 2);
     canvas.setTextDatum(middle_left);
     if (player::current() >= 0) {
-        if (player::paused()) iconPause(5, 3, C_TEXT);
-        else iconPlay(5, 3, C_ACCENT);
+        if (player::paused()) iconPause(5, 3, t.bar_ink);
+        else iconPlay(5, 3, t.bar_ink);
     }
-    iconBattery(W - 24, 3);
+    iconBattery(W - 24, 3, t.bar_ink);
 }
 
 static int listTop() { return HEAD_H + (addTarget >= 0 ? ADD_H : 0); }

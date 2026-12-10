@@ -203,6 +203,9 @@ def main():
     # access point details, ARP, ping and the TCP port check arrived in minor 9
     if "api->netx" in src_text or "cpos_netx" in src_text or "netx." in src_text:
         a.abi_minor = max(a.abi_minor, 9)
+    # the interface theme (user colour and theme) arrived in minor 10
+    if "cpos_theme" in src_text or "api->theme" in src_text:
+        a.abi_minor = max(a.abi_minor, 10)
     # net.resolve and connect("") to the saved network arrived in minor 7
     if "net.resolve" in src_text:
         a.abi_minor = max(a.abi_minor, 7)

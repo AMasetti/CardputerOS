@@ -1,5 +1,8 @@
 # Changelog — TV-B-Gone
 
+## 0.1.5
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0.
+
 ## 0.1.4
 - Teclas unificadas: Esc (`) detiene; Del ya no es atrás.
 

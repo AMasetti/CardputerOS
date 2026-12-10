@@ -79,6 +79,8 @@ struct WdUiIn {
     uint32_t last_age_ms = WD_NO_AGE;
     uint32_t rows = 0, pending = 0, ring = 32;
     const char *toast = "";          // aviso corto de la última tecla (reemplaza "Ultimo:" un momento)
+    // barra superior del tema elegido en System > Appearance (por defecto, el amarillo de siempre)
+    uint16_t bar = WD_C_YELLOW, bar_ink = WD_C_BLACK;
 };
 
 enum { WD_UI_TEXT = 0, WD_UI_FILL, WD_UI_DOT, WD_UI_HLINE };
@@ -247,8 +249,9 @@ template <class F> static void wd_ui_dashboard(const WdUiIn &in, F emit) {
     wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, WD_UI_H, WD_C_BG);
     // encabezado: CAPTURA + ACTIVA / PAUSADA / DETENIDA y el tiempo de captura de la sesión
     uint8_t cap = wd_ui_capture(in);
-    uint16_t bar = cap == WD_CAP_ACTIVA ? WD_C_RED : cap == WD_CAP_PAUSADA ? WD_C_YELLOW : WD_C_SEP;
-    uint16_t ink = cap == WD_CAP_PAUSADA ? WD_C_BLACK : WD_C_TEXT;
+    // capturando = rojo (indicador de grabación); si no, la barra del tema
+    uint16_t bar = cap == WD_CAP_ACTIVA ? WD_C_RED : in.bar;
+    uint16_t ink = cap == WD_CAP_ACTIVA ? WD_C_TEXT : in.bar_ink;
     wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, 13, bar);
     wd_ui_rect(emit, WD_UI_DOT, 7, 6, 3, 3, ink);
     WdUiStr h;
@@ -313,11 +316,11 @@ static const char *const WD_UI_HELP[][2] = {
 
 template <class F> static void wd_ui_help(const WdUiIn &in, F emit) {
     wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, WD_UI_H, WD_C_BG);
-    wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, 13, WD_C_SEP);
-    wd_ui_text(emit, 4, 3, WD_C_CYAN, "CONTROLES", WD_C_SEP);
+    wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, 13, in.bar);
+    wd_ui_text(emit, 4, 3, in.bar_ink, "CONTROLES", in.bar);
     WdUiStr v;
     v.s("v").s(in.version);
-    wd_ui_right(emit, 3, WD_C_GREY, v.b, WD_C_SEP);
+    wd_ui_right(emit, 3, in.bar_ink, v.b, in.bar);
     int y = 16;
     for (auto &l : WD_UI_HELP) {
         wd_ui_text(emit, 4, y, WD_C_CYAN, l[0]);
@@ -345,10 +348,10 @@ template <class F> static void wd_ui_radio_diag(F &emit, int &y, const char *lab
 
 template <class F> static void wd_ui_diag(const WdUiIn &in, F emit) {
     wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, WD_UI_H, WD_C_BG);
-    wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, 12, WD_C_SEP);
+    wd_ui_rect(emit, WD_UI_FILL, 0, 0, WD_UI_W, 12, in.bar);
     WdUiStr t;
     t.s("DIAGNOSTICO  v").s(in.version);
-    wd_ui_text(emit, 2, 2, WD_C_CYAN, t.b, WD_C_SEP);
+    wd_ui_text(emit, 2, 2, in.bar_ink, t.b, in.bar);
     int y = 14;
     WdUiStr c;
     c.s("CAPTURA ").s(wd_ui_capture_txt(wd_ui_capture(in)));

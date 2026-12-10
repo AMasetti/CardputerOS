@@ -430,6 +430,7 @@ static void draw() {
     WdGps g = gpsNow();
     WdUiIn in;
     in.version = APP_VERSION;
+    { cpos_theme_t th; cpos_api->theme.get(&th); in.bar = th.bar; in.bar_ink = th.bar_ink; }  // color elegido en System > Appearance
     in.running = running; in.sess_open = sess_open; in.sess_no = sess_no;
     in.elapsed_s = (run_acc_ms + (running ? now - run_start_ms : 0)) / 1000;
     in.sd_error = sd_error; in.log_ok = log_ok; in.sd_msg = sd_msg;

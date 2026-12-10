@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.5
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Fondo y texto también; el rojo de alarma se mantiene.
+
 ## 0.11.4
 - Teclas unificadas: `;` `.` mueven la lista (con wrap), Esc (`) vuelve; sin alias w/s ni Del como atrás.
 

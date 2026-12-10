@@ -1,5 +1,8 @@
 # Changelog — Net Scan
 
+## 0.1.2
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Toda la paleta sigue el tema.
+
 ## 0.1.1
 - Teclas unificadas: Esc (`) es el único atrás; Del ya no vuelve.
 

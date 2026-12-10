@@ -15,6 +15,7 @@
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <esp_timer.h>
 
@@ -160,17 +161,7 @@ static void render()
     spr.fillSprite(C_BG);
 
     // Encabezado.
-    spr.fillRect(0, 0, 240, 16, C_PANEL);
-    spr.setFont(&fonts::lgfxJapanGothicP_12);
-    spr.setTextDatum(textdatum_t::middle_left);
-    spr.setTextColor(C_TEXT);
-    spr.drawString("TV-B-Gone", 4, 8);
-    spr.setTextDatum(textdatum_t::middle_right);
-    spr.setTextColor(loopAll ? C_IR : C_DIM);
-    spr.drawString(loopAll ? "repetir" : "una vez", 236, 8);
-    spr.setTextColor(C_TEXT);
-    spr.setTextDatum(textdatum_t::middle_center);
-    spr.drawString(REGION_NAME[(int)region], 130, 8);
+    cpos::topBar(spr, 16, "TV-B-Gone", REGION_NAME[(int)region], loopAll ? "repetir" : "una vez", &fonts::lgfxJapanGothicP_12);
 
     // Escena.
     bool hitShown = finished || (sending && (now / 300) % 2);

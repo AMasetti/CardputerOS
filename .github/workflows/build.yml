@@ -91,12 +91,15 @@ jobs:
           # index of the latest tag of every app: the device reads it from github.com instead of the
           # rate-limited API (store.c). One tag per line.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name' > all-tags.txt
+          # only apps that still exist in the repo (plus the OS) are offered; old releases stay untouched
+          gh api "repos/$GITHUB_REPOSITORY/contents/apps?ref=$GITHUB_SHA" --jq '.[].name' > live-apps.txt
           python3 - <<'PY'
           import re
+          live = set(open("live-apps.txt").read().split()) | {"os"}
           best = {}
           for line in open("all-tags.txt"):
               m = re.fullmatch(r"([a-z0-9-]+)-v(\d+)\.(\d+)\.(\d+)", line.strip())
-              if not m: continue
+              if not m or m.group(1) not in live: continue
               v = tuple(int(x) for x in m.groups()[1:])
               if m.group(1) not in best or best[m.group(1)] < v: best[m.group(1)] = v
           with open("index.txt", "w") as f:

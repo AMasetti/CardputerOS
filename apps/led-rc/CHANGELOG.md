@@ -1,5 +1,8 @@
 # Changelog — LED RC
 
+## 0.1.4
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Fondo, texto y selección también.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): strip.on, strip.off, strip.color, strip.brightness, strip.mode.
 

@@ -16,6 +16,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_theme.h>
 #include <Preferences.h>
 #include <math.h>
 #include <stdio.h>
@@ -673,39 +674,42 @@ static void showToast(const char *t) {
 }
 
 static void drawTopBar(const char *title, uint16_t titleColor) {
-    spr.fillRect(0, 0, 240, 14, C_BAR);
+    (void)titleColor;
+    const cpos_theme_t t = cpos::theme();
+    const uint16_t ink = t.bar_ink, off = cpos::mix(t.bar, t.bar_ink, 55);  // off = faded ink
+    spr.fillRect(0, 0, 240, 14, t.bar);
     spr.setFont(FONT);
-    spr.setTextColor(titleColor);
+    spr.setTextColor(ink);
     drawClipped(title, 3, 1, 130);
-    // derecha: radio, GPS, batería
+    // derecha: radio, GPS, batería (todo en tinta de la barra; apagado = tinta tenue)
     char b[24];
     int x = 237;
     snprintf(b, sizeof(b), "%d%%", (int)M5Cardputer.Power.getBatteryLevel());
-    spr.setTextColor(C_DIM);
+    spr.setTextColor(off);
     x -= spr.textWidth(b);
     spr.drawString(b, x, 1);
     if (G.up) {
         snprintf(b, sizeof(b), G.fix ? "GPS%u" : "GPS", G.sats);
-        spr.setTextColor(G.fix ? C_GREEN : C_DIM);
+        spr.setTextColor(G.fix ? ink : off);
         x -= spr.textWidth(b) + 6;
         spr.drawString(b, x, 1);
     }
     if (wifiMqtt && mqttStarted) {
         const char *mq = "MQTT";
-        spr.setTextColor(mqttState == MQ_UP ? C_GREEN : C_DIM);
+        spr.setTextColor(mqttState == MQ_UP ? ink : off);
         x -= spr.textWidth(mq) + 6;
         spr.drawString(mq, x, 1);
     }
-    const char *r = radioUp ? "LoRa" : "sin radio";
-    spr.setTextColor(radioUp ? (cpos_api->lora.busy() ? C_AMBER : C_GREEN) : C_RED);
+    const char *r = !radioUp ? "sin radio" : cpos_api->lora.busy() ? "LoRa*" : "LoRa";
+    spr.setTextColor(radioUp ? ink : off);
     x -= spr.textWidth(r) + 6;
     spr.drawString(r, x, 1);
     // pestañas
     int u = unreadTotal();
     if (u && screen != SCR_CHAT) {
         snprintf(b, sizeof(b), "%d", u);
-        spr.fillRoundRect(x - spr.textWidth(b) - 10, 2, spr.textWidth(b) + 6, 11, 3, C_ACCENT);
-        spr.setTextColor(C_BG);
+        spr.fillRoundRect(x - spr.textWidth(b) - 10, 2, spr.textWidth(b) + 6, 11, 3, ink);
+        spr.setTextColor(t.bar);
         spr.drawString(b, x - spr.textWidth(b) - 7, 1);
     }
 }

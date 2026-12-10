@@ -34,6 +34,7 @@
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
 #include <cpos_keys.h>
+#include <cpos_theme.h>
 #include <SD.h>
 #include <SPI.h>
 #include <vector>
@@ -210,10 +211,11 @@ bool initSdCard()
 
 void initColors()
 {
-    C_BG = canvas.color565(10, 10, 14);
-    C_HUD = canvas.color565(32, 28, 30);
-    C_TEXT = canvas.color565(225, 225, 230);
-    C_DIM = canvas.color565(120, 120, 130);
+    const cpos_theme_t thm = cpos::theme();  // colores elegidos en System > Appearance
+    C_BG = thm.bg;
+    C_HUD = thm.panel;
+    C_TEXT = thm.txt;
+    C_DIM = thm.dim;
     C_ACCENT = canvas.color565(221, 29, 33);   // rojo: esto es una alarma
     C_ON = canvas.color565(80, 210, 110);      // verde: audio activo / ok
     C_OFF = canvas.color565(50, 50, 58);
@@ -226,18 +228,7 @@ void initColors()
 
 void drawHud()
 {
-    canvas.fillRect(0, 0, SCREEN_W, HUD_H, C_HUD);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextSize(1);
-    canvas.setTextColor(C_ACCENT, C_HUD);
-    canvas.setTextDatum(middle_left);
-    canvas.drawString("SENTINEL", 4, HUD_H / 2);
-    canvas.setTextColor(C_TEXT, C_HUD);
-    canvas.setTextDatum(middle_center);
-    canvas.drawString(blescanner::scanning() ? "escaneando" : "detenido", SCREEN_W / 2, HUD_H / 2);
-    canvas.setTextColor(C_DIM, C_HUD);
-    canvas.setTextDatum(middle_right);
-    canvas.drawString("v" APP_VERSION, SCREEN_W - 4, HUD_H / 2);
+    cpos::topBar(canvas, HUD_H, "SENTINEL", blescanner::scanning() ? "escaneando" : "detenido", "v" APP_VERSION);
 }
 
 // Chip tipo "pill" igual al de shell-rc/led-rc: rótulo con fondo lleno
@@ -829,7 +820,7 @@ constexpr uint32_t G0_LONG_PRESS_MS = 800;
 // pantalla de seguimiento, activa/desactiva el tono continuo de búsqueda.
 //
 // No usamos un método wasReleased() de la librería porque en el resto del
-// repo (karting, acá mismo) solo se probó isPressed()/pressedFor(), así
+// repo (acá mismo) solo se probó isPressed()/pressedFor(), así
 // que el flanco de bajada lo detectamos a mano comparando contra el
 // estado del tick anterior -- menos elegante, pero no apuesta a una API
 // que no está confirmada en este toolchain.

@@ -8,6 +8,7 @@
 #include "nvs_flash.h"
 #include "ui.h"
 #include "xip.h"
+#include "theme.h"
 #include <dirent.h>
 #include <sys/stat.h>
 #include <string.h>
@@ -187,6 +188,7 @@ void app_main(void) {
         nvs_flash_erase();
         nvs_flash_init();
     }
+    cpos_theme_init(); /* the colours the user chose, before anything is drawn */
     cpos_xip_init(); /* maps the app code cache first, so its address is the same on every boot */
     cpos_hal_init();
     hal_display_init();

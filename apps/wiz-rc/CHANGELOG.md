@@ -1,5 +1,8 @@
 # Changelog — WiZ RC
 
+## 0.1.5
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Fondo, texto y selección también.
+
 ## 0.1.4
 - Teclas unificadas: Esc (`) vuelve y cancela la entrada de texto (antes Del, w o Tab); Del solo borra; listas con wrap.
 

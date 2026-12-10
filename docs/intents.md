@@ -171,13 +171,6 @@ This section is generated from the `app.json` files by `tools/gen_intents_doc.py
 | `badge.get_url` | URL del QR | — | text:90 |
 | `badge.set_url` | Cambiar la URL del QR | `url`: text:90 | ok |
 
-### karting
-
-| Intent | What it does | Arguments | Returns |
-|---|---|---|---|
-| `kart.last_session` | Última sesión guardada | — | record {session: int, laps: int, best_ms: int, last_ms: int} |
-| `kart.best_ever` | Mejor vuelta de todas las sesiones (ms) | — | int |
-
 ### led-rc
 
 | Intent | What it does | Arguments | Returns |

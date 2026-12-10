@@ -1,5 +1,8 @@
 # Changelog — Wardriving pasivo
 
+## 0.2.2
+- Barra superior sigue System > Appearance; capturando sigue en rojo (indicador de grabación). Requiere OS 0.12.0.
+
 ## 0.2.1
 - Diagnóstico de GPS real. Antes quedaba en "GPS BUSCANDO 0 sat" sin decir por qué; ahora cada caso tiene
   su estado:

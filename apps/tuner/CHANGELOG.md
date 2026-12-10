@@ -1,5 +1,8 @@
 # Changelog — Afinador
 
+## 0.1.4
+- Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. El vúmetro usa la tinta de la barra.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): tuner.listen, tuner.set.
 
