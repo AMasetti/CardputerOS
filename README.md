@@ -54,6 +54,8 @@ Install any of these from the on-device store (or copy the `.elf` to `/apps/` on
 | [`meshtastic-ble`](apps/meshtastic-ble) | Headless Meshtastic node for the official iPhone/Android app over Bluetooth: the Cardputer is the radio and GPS, the phone is the screen. Shares identity and nodes with `meshtastic` |
 | [`robot-control`](apps/robot-control) | One remote for toy robots and drones: Sphero BB-8, Ollie, R2-D2, R2-Q5, BB-9E, BOLT (BLE), Parrot Rolling Spider (BLE) and Jumping Sumo (WiFi, with live video) |
 | [`ble-sentinel`](apps/ble-sentinel) | Passive BLE detector: Remote ID drones, smart glasses, trackers and more, by manufacturer-data signature |
+| [`skypointer`](apps/skypointer) | Sky finder: hold the Cardputer like a camera and see stars, constellations, the Sun, the ISS and air traffic where they really are (GPS, UTC time and the IMU) |
+| [`wardriving`](apps/wardriving) | Passive-only BLE and LoRa survey with GPS positions (never transmits); CSV and GeoJSON on the card |
 | [`mp3-player`](apps/mp3-player) | iPod-style MP3 player with artists, albums, playlists and cover art |
 | [`shell-rc`](apps/shell-rc) | BLE control for Shell Motorsport cars |
 | [`wiz-rc`](apps/wiz-rc) | WiFi (UDP) remote for WiZ smart lights |
@@ -64,6 +66,7 @@ Install any of these from the on-device store (or copy the `.elf` to `/apps/` on
 | [`compass`](apps/compass) | IMU compass with a 3D wind-rose view; with the Cap LoRa-1262, GPS speed/altitude/satellites and bearing and distance to saved points and Meshtastic nodes |
 | [`snake`](apps/snake), [`tetrix`](apps/tetrix) | Classic games, built for the 240x135 screen |
 | [`ekoparty-badge`](apps/ekoparty-badge) | Conference badge with a QR code |
+| [`ram-probe`](apps/ram-probe) | Diagnostic: shows the free heap an app sees |
 
 Apps are written in plain Arduino/M5Cardputer C++ and talk to the hardware only through the OS.
 
@@ -96,8 +99,19 @@ To build from source instead, see [Build](#build).
    Select one and press Enter: it is downloaded to `/apps/` on the card and shows up in the launcher.
 4. Select an app in the launcher and press Enter. **Fn + `** leaves the running app and returns to the launcher.
 
-Keys in the OS menus: `;` up, `.` down, `,` left, `/` right, Enter select, `` ` `` back
-(the arrows printed on the keycaps).
+**Keys, the same in the OS and in every app:**
+
+| Key | Action |
+|---|---|
+| `;` `.` `,` `/` | up, down, left, right (the arrows printed on the keycaps) |
+| Enter | select / confirm |
+| `` ` `` (the **Esc** key) | back one level / cancel |
+| Tab | next section or tab |
+| Space | secondary action (pause, on/off) |
+| Del | erase text or the chosen item; it never means "back" |
+| **Fn + `** | leave the running app (handled by the OS) |
+
+Screens with text entry use Fn + `;` `.` `,` `/` as arrows, and games and drive controls also accept WASD.
 
 You can also copy `.elf` files to `/apps/` on the card yourself.
 
@@ -160,6 +174,13 @@ Copy the `.elf` to `/apps/` on the SD card, or publish a release and install it 
 `imu`, `ir`, `gpio`). The OS shows them before installing and blocks everything else.
 `src/main.cpp` is ordinary Arduino-style code (`setup()` / `loop()`) using `M5Cardputer.h`.
 Everything the OS needs (name, version, permissions, ABI version) is embedded in the ELF by the build tool.
+
+### Keys and colours
+
+Include `<cpos_keys.h>` for the key scheme above (`keys::nav`, `keys::isBack`, `keys::moveCursor`) instead of mapping
+keys by hand. Include `<cpos_theme.h>` (OS 0.12.0, ABI 1.10) to draw the shared top bar with
+`cpos::topBar(canvas, height, left, centre, right)` and to read the colours the user chose in **System > Appearance**
+with `cpos::theme()`, so the app follows the theme and accent colour. `.claude/scripts/ui-audit.sh` checks both.
 
 ### Home screen and icons
 
