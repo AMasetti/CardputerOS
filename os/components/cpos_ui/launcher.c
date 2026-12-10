@@ -321,6 +321,13 @@ int ui_launcher_ex(const launcher_item_t *items, int n, int sel, int *del) {
             draw(items, n, sel, 0);
             continue;
         }
+        if (key == 'p' || key == 'P') { /* PET shortcut: works on every launcher tile, carousel or grid */
+            cpos_ui_beep(1800, 14);
+            pet_screen();
+            shown_min = -1;
+            draw(items, n, sel, 0);
+            continue;
+        }
         if (s_grid && n > 1 && (key == UI_UP || key == UI_DOWN || key == UI_LEFT || key == UI_RIGHT)) {
             int t = sel;
             if (key == UI_LEFT) t = (sel + n - 1) % n;
