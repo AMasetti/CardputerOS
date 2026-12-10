@@ -49,6 +49,9 @@ struct Host {
     uint8_t flags;       // 1 this device, 2 gateway
     bool probed;         // vendor + echo done
     bool deep;           // ports / name / banner done
+    uint8_t checked;     // ports actually tested (a check can stop early)
+    bool filtered;       // two batches in a row got no answer at all: the host drops the packets
+    bool stopped;        // the user pressed Esc
     char vendor[24];
     char name[18];
     char server[26];
@@ -266,40 +269,88 @@ static void probeStep()
     dirty = true;
 }
 
+static void drawHud();
+static void drawMessage(const char *l1, const char *l2);
+
+// Esc stops a long check. Polled between the steps, so the screen never sits blind for more than ~0.6 s.
+static bool cancelRequested()
+{
+    M5Cardputer.update();
+    if (!M5Cardputer.Keyboard.isChange() || !M5Cardputer.Keyboard.isPressed()) return false;
+    return keys::isBack(M5Cardputer.Keyboard.keysState());
+}
+
+static void scanProgress(const char *ip, const char *step, int done, int total)
+{
+    char l2[48];
+    snprintf(l2, sizeof(l2), "%s  %s %d/%d", ip, step, done, total);
+    canvas.fillScreen(C_BG);
+    drawHud();
+    drawMessage("Checking ports...", l2);
+    canvas.setFont(&fonts::Font0);
+    canvas.setTextDatum(bottom_center);
+    canvas.setTextColor(C_DIM, C_BG);
+    canvas.drawString("Esc: stop", SCREEN_W / 2, SCREEN_H - 2);
+    canvas.pushSprite(0, 0);
+}
+
 static void deepScan(Host &h)
 {
+    char ip[16];
+    ns::ipStr(h.ip, ip);
     uint16_t ports[ns::N_PORTS];
-    uint8_t state[ns::N_PORTS];
     for (int i = 0; i < ns::N_PORTS; i++) ports[i] = ns::PORTS[i].port;
     h.openMask = 0;
-    if (NETX.tcp_scan(h.ip, ports, ns::N_PORTS, state, 900) == 0)
-        for (int i = 0; i < ns::N_PORTS; i++)
-            if (state[i] == 1) h.openMask |= 1u << i;
+    h.checked = 0;
+    h.filtered = h.stopped = false;
+    // ports, 5 at a time (the OS opens them in parallel), with progress and Esc between batches
+    int silent = 0; // batches in a row where not one port answered, neither open nor refused
+    for (int base = 0; base < ns::N_PORTS; base += 5) {
+        scanProgress(ip, "ports", base, ns::N_PORTS);
+        int cnt = ns::N_PORTS - base < 5 ? ns::N_PORTS - base : 5;
+        uint8_t st[5] = {0, 0, 0, 0, 0};
+        if (NETX.tcp_scan(h.ip, ports + base, cnt, st, 600) == 0) {
+            int answered = 0;
+            for (int j = 0; j < cnt; j++) {
+                if (st[j] == 1) h.openMask |= 1u << (base + j);
+                if (st[j]) answered++;
+            }
+            silent = answered ? 0 : silent + 1;
+        }
+        h.checked = (uint8_t)(base + cnt);
+        if (silent >= 2) { h.filtered = true; break; } // a host that drops packets would make every batch wait out its timeout
+        if (cancelRequested()) { h.stopped = true; break; }
+    }
     // NetBIOS name
     h.name[0] = 0;
-    if (udp.begin(0)) {
-        uint8_t q[64], a[200];
-        int ql = ns::nbstatQuery(q);
-        udp.beginPacket(IPAddress(h.ip), 137);
-        udp.write(q, ql);
-        udp.endPacket();
-        uint32_t t0 = millis();
-        while (millis() - t0 < 700) {
-            int n = udp.parsePacket();
-            if (n > 0) {
-                n = udp.read(a, sizeof(a));
-                if (ns::nbstatName(a, n, h.name, sizeof(h.name))) break;
+    if (!h.stopped) {
+        scanProgress(ip, "name", ns::N_PORTS, ns::N_PORTS);
+        if (udp.begin(0)) {
+            uint8_t q[64], a[200];
+            int ql = ns::nbstatQuery(q);
+            udp.beginPacket(IPAddress(h.ip), 137);
+            udp.write(q, ql);
+            udp.endPacket();
+            uint32_t t0 = millis();
+            while (millis() - t0 < 500) {
+                int n = udp.parsePacket();
+                if (n > 0) {
+                    n = udp.read(a, sizeof(a));
+                    if (ns::nbstatName(a, n, h.name, sizeof(h.name))) break;
+                }
+                if (cancelRequested()) { h.stopped = true; break; }
+                delay(15);
             }
-            delay(15);
+            udp.stop();
         }
-        udp.stop();
     }
     // web server banner (plain HTTP only: no TLS here)
     h.server[0] = h.title[0] = 0;
-    for (int i = 0; i < ns::N_PORTS; i++) {
+    for (int i = 0; i < ns::N_PORTS && !h.stopped; i++) {
         if (!(h.openMask & (1u << i))) continue;
         uint16_t p = ns::PORTS[i].port;
         if (p != 80 && p != 8080) continue;
+        scanProgress(ip, "web", i, ns::N_PORTS);
         int n = NETX.tcp_banner(h.ip, p, "GET / HTTP/1.0\r\nHost: scan\r\nConnection: close\r\n\r\n", httpBuf, sizeof(httpBuf), 900);
         if (n > 0) ns::httpInfo(httpBuf, h.server, sizeof(h.server), h.title, sizeof(h.title));
         if (h.server[0] || h.title[0]) break;
@@ -401,7 +452,11 @@ static void buildHostDetail(const Host &h)
             open++;
             addLine(C_WARN, "Open   %u %s", (unsigned)ns::PORTS[i].port, ns::PORTS[i].name);
         }
-    if (!open) addLine(C_OK, "No open ports among %d checked", ns::N_PORTS);
+    if (!open) {
+        if (h.filtered) addLine(C_WARN, "No answer from %d ports: filtered", h.checked);
+        else addLine(C_OK, "No open ports among %d checked", h.checked);
+    }
+    if (h.stopped) addLine(C_DIM, "Stopped with Esc: partial result");
 }
 
 // --- report on the SD card ---------------------------------------------------------------------------------------------------

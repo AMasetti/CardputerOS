@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "theme.h"
 #define C_BG (cpos_theme()->bg)
@@ -487,6 +488,19 @@ void ui_wait_background_net(void) {
     while (cpos_net_background_busy()) vTaskDelay(pdMS_TO_TICKS(100));
 }
 
+/* Del on an app in the launcher: ask, then delete its .elf from the card (the app's own data folder stays) */
+static void uninstall_app(const app_entry_t *a) {
+    char m[120];
+    snprintf(m, sizeof(m), "Delete %.24s from the card? Its saved data stays.", a->name[0] ? a->name : "this file");
+    if (!ui_confirm("Uninstall", m)) return;
+    if (unlink(a->path) != 0) {
+        ui_message("Uninstall", "Could not delete the file. Is the card write-protected?");
+        return;
+    }
+    ui_status("Uninstalled", a->name);
+    vTaskDelay(pdMS_TO_TICKS(700));
+}
+
 void cpos_ui_run(void) {
     ui_cv = gfx_create(CPOS_SCREEN_W, CPOS_SCREEN_H, 16);
     cpos_time_set_offset(cpos_time_offset());
@@ -516,7 +530,12 @@ void cpos_ui_run(void) {
         items[n++] = (launcher_item_t){LI_SYSTEM, "System", "settings and info", gfx_rgb(110, 90, 200), 0};
         if (!hal_sd_ready()) items[n++] = (launcher_item_t){LI_NOSD, "No SD card", "insert one and reboot", C_ERR, C_ERR};
         if (sel >= n) sel = 0;
-        sel = ui_launcher(items, n, sel);
+        int del = 0;
+        sel = ui_launcher_ex(items, n, sel, &del);
+        if (del) {
+            if (sel < apps_end) uninstall_app(&s_apps[sel]);
+            continue;
+        }
         if (sel < apps_end) run_app(&s_apps[sel]);
         else if (sel == apps_end) store_screen();
         else if (sel == apps_end + 1) wifi_screen();

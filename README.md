@@ -115,6 +115,9 @@ Screens with text entry use Fn + `;` `.` `,` `/` as arrows, and games and drive 
 
 You can also copy `.elf` files to `/apps/` on the card yourself.
 
+**Uninstalling.** In the launcher, highlight an app and press **Del**: after you confirm, its `.elf` is deleted from the card
+(its saved data stays, and you can install it again from the store). It also removes files shown as "invalid file".
+
 **Appearance.** In **System > Appearance** pick a theme (Navy, Black, Graphite or Light) and an accent colour (cyan, yellow,
 green, orange, red, magenta, blue or white). The top bar of every screen and every app is solid in the accent colour, and
 apps built for OS 0.12.0 follow the same colours. The choice applies while you move through it, Enter saves and `` ` `` undoes.

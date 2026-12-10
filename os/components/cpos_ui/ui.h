@@ -18,6 +18,7 @@ typedef struct { char left[48]; char right[24]; uint16_t color; } ui_item_t;
 enum { LI_APP, LI_STORE, LI_WIFI, LI_SYSTEM, LI_NOSD };
 typedef struct { int kind; char name[24]; char sub[24]; uint16_t color, sub_color; const uint8_t *icon; } launcher_item_t;
 int ui_launcher(const launcher_item_t *items, int n, int sel); /* index chosen with Enter */
+int ui_launcher_ex(const launcher_item_t *items, int n, int sel, int *del); /* Del on a tile: returns it with *del = 1 */
 uint16_t launcher_color_for(const char *name);
 
 extern cpos_canvas_t *ui_cv;

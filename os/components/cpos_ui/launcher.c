@@ -300,7 +300,11 @@ static void draw(const launcher_item_t *items, int n, int sel, float anim) {
     draw_grid(items, n, sel, top);
 }
 
-int ui_launcher(const launcher_item_t *items, int n, int sel) {
+int ui_launcher(const launcher_item_t *items, int n, int sel) { return ui_launcher_ex(items, n, sel, NULL); }
+
+/* like ui_launcher; when del is not NULL, Del on a tile returns that tile with *del = 1 (uninstall) */
+int ui_launcher_ex(const launcher_item_t *items, int n, int sel, int *del) {
+    if (del) *del = 0;
     if (!G.arc) gfx_fill_api(&G);
     if (s_grid < 0) grid_load();
     if (sel < 0 || sel >= n) sel = 0;
@@ -327,6 +331,7 @@ int ui_launcher(const launcher_item_t *items, int n, int sel) {
             draw(items, n, sel, 0);
             continue;
         }
+        if (key == UI_DEL && del && n) { *del = 1; return sel; }
         if (key == UI_RIGHT || key == UI_DOWN) dir = 1;
         else if (key == UI_LEFT || key == UI_UP) dir = -1;
         else if (key == UI_ENTER && n) { cpos_ui_beep(1300, 45); return sel; }

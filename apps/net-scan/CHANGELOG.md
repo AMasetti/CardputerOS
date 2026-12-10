@@ -1,5 +1,8 @@
 # Changelog — Net Scan
 
+## 0.1.3
+- La revisión de puertos ya no deja la pantalla colgada: avanza de a 5 puertos con progreso, se frena con Esc y, si un equipo no contesta a dos tandas seguidas (descarta los paquetes), corta sola y lo dice ("No answer from 10 ports: filtered") en vez de esperar todos los timeouts.
+
 ## 0.1.2
 - Barra superior y colores siguen System > Appearance (tema y color de acento del OS). Requiere OS 0.12.0. Toda la paleta sigue el tema.
 
