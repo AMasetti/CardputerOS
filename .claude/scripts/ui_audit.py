@@ -10,7 +10,7 @@ IGN = ("catalog.h", "SGP4", "world_ir_codes.h", "/vendor/")
 import json
 EXC = json.load(open(os.path.join(os.path.dirname(__file__), "ui_audit_exceptions.json")))
 apps = sys.argv[1:] or sorted(d.split("/")[1] for d in glob.glob("apps/*/app.json"))
-hdr = f"{'app':<16} ud lr ent back ver fn  icon readme log"
+hdr = f"{'app':<16} ud lr ent back ver fn  icon readme log dbk"
 print(hdr)
 bad = 0
 for a in apps:
@@ -22,17 +22,26 @@ for a in apps:
     ud = q(";") and q(".")
     lr = q(",") and q("/")
     ent = has(r"\.enter\b|K_ENTER|'\\n'|'\\r'")
-    back = has(r"""['"]`['"]|\.del\b|K_DEL|K_ESC""")
+    back = has(r"""['"]`['"]|keys::(isBack|nav|BACK)|K_ESC""")
     ver = has(r"APP_VERSION")
     fn = "CHK" if has(r"\.fn\b") and has(r"'`'") else "."
     icon = os.path.isfile(f"apps/{a}/icon.bin")
     rd = os.path.isfile(f"apps/{a}/README.md")
     lg = os.path.isfile(f"apps/{a}/CHANGELOG.md")
     ex = EXC.get(a, {})
+    # Del usado como "volver": un uso de Del seguido (3 lineas) de una accion de salida de pantalla
+    dbk = False
+    for fpath in files:
+        L = open(fpath, errors="replace").read().split("\n")
+        for i, ln in enumerate(L):
+            if re.search(r"\b(ks|st|k)\.del\b|K_DEL", ln) and not re.search(r"prevDel|push_back", ln):
+                nxt = " ".join(L[i:i + 3])
+                if re.search(r"goBack|goNetworks|closeRobot|disconnect|screen\s*=[^=]|view\s*=[^=]", nxt):
+                    dbk = True
     def f(b, col):
         if b: return "."
         return "ok*" if col in ex else "NO"
-    row = [f(ud, "ud"), f(lr, "lr"), f(ent, "ent"), f(back, "back"), f(ver, "ver"), fn, f(icon, "icon"), f(rd, "readme"), f(lg, "log")]
+    row = [f(ud, "ud"), f(lr, "lr"), f(ent, "ent"), f(back, "back"), f(ver, "ver"), fn, f(icon, "icon"), f(rd, "readme"), f(lg, "log"), f(not dbk, "dbk")]
     bad += row.count("NO")
-    print(f"{a:<16} {row[0]:<2} {row[1]:<2} {row[2]:<3} {row[3]:<4} {row[4]:<3} {row[5]:<3} {row[6]:<4} {row[7]:<6} {row[8]:<3}")
+    print(f"{a:<16} {row[0]:<2} {row[1]:<2} {row[2]:<3} {row[3]:<4} {row[4]:<3} {row[5]:<3} {row[6]:<4} {row[7]:<6} {row[8]:<3} {row[9]:<3}")
 print(f"-- {bad} huecos (heurística; ok* = excepción justificada en ui_audit_exceptions.json).")

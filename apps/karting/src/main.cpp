@@ -17,6 +17,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
@@ -780,11 +781,11 @@ static void handleKeyPress(const Keyboard_Class::KeysState &ks)
             }
             break;
         case Screen::Calibrating:
-            if (ks.del) screen = Screen::Setup;
+            if (keys::isBack(ks)) screen = Screen::Setup;
             if (ks.enter && est.phase != kart::Phase::Calibrating) est.startCalibration();
             break;
         case Screen::WaitStart:
-            if (ks.del) {
+            if (keys::isBack(ks)) {
                 sdClose();
                 M5Cardputer.Display.setBrightness(110);
                 est.reset();
@@ -794,7 +795,7 @@ static void handleKeyPress(const Keyboard_Class::KeysState &ks)
         case Screen::Running:
             break;  // en el bolsillo las teclas se pueden apretar solas: solo cuenta mantener enter
         case Screen::Done:
-            if (hasChar(ks, "\t") || ks.tab) donePage = (donePage + 1) % 3;
+            if (ks.tab) donePage = (donePage + 1) % 3;
             if (hasChar(ks, ";")) lapScroll--;
             if (hasChar(ks, ".")) lapScroll++;
             if (ks.enter) {

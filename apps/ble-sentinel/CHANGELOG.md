@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.4
+- Teclas unificadas: `;` `.` mueven la lista (con wrap), Esc (`) vuelve; sin alias w/s ni Del como atrás.
+
 ## 0.11.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): sentinel.scan, sentinel.count.
 

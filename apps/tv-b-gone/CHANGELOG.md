@@ -1,5 +1,8 @@
 # Changelog — TV-B-Gone
 
+## 0.1.4
+- Teclas unificadas: Esc (`) detiene; Del ya no es atrás.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): tv.off_all, tv.region.
 

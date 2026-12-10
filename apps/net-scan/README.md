@@ -18,7 +18,7 @@ Escáner de redes para el Cardputer. Tres pestañas (`,` `/` para cambiar):
 > revisan solo en el host que elegís, nunca en masa.
 
 ## Teclas
-`, /` pestaña · `; .` mover · Enter abrir/conectar · `` ` `` o Del volver · `r` escanear · `c` canales · `p` puertos (host) · `s` informe
+`, /` pestaña · `; .` mover · Enter abrir/conectar · Esc (`` ` ``) volver · `r` escanear · `c` canales · `p` puertos (host) · `s` informe
 
 ## Permisos
 - `wifi`: escanear redes, conectar a la red guardada (System > WiFi), ARP, ping y puertos.

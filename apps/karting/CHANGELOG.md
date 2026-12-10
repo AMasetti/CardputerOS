@@ -1,5 +1,8 @@
 # Changelog — Karting
 
+## 0.1.4
+- Teclas unificadas: Esc (`) vuelve en Calibrando y Espera; Del ya no es atrás.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): kart.last_session, kart.best_ever.
 

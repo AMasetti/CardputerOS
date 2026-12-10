@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.6
+- Teclas unificadas: Esc (`) cierra el detalle de nodo y cancela la edición de config; Del solo borra texto.
+
 ## 0.2.5
 - La configuración y la identidad se comparten con Meshtastic BT (la versión Bluetooth para la app del
   teléfono) por la SD: /meshtastic/settings.bin. Es el mismo nodo con cualquiera de las dos.

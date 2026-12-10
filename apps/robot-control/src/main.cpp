@@ -5,6 +5,7 @@
 // La pantalla de inicio busca por BLE y WiFi a la vez y lista lo que encuentra. Para salir: Fn + `.
 
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <WiFi.h>
 #include <vector>
 
@@ -188,7 +189,7 @@ static void handleDrive()
         if (ks.enter) robot->enter();
         if (ks.space) robot->key(' ');
         for (char c : word) robot->key(c);
-        if (ks.del) {  // backspace vuelve a la lista
+        if (keys::isBack(ks)) {  // Esc vuelve a la lista
             closeRobot();
             screen = Screen::Scan;
             startScan();

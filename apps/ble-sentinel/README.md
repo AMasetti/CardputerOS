@@ -13,7 +13,7 @@ Detector pasivo de dispositivos BLE por firma de manufacturer data: drones (ASTM
 - Espacio: pausar/reanudar el scan
 - `;` `w` / `.` `s`: mover la selección (con el scan pausado)
 - Enter: lista → detalle → seguimiento
-- Del: un paso atrás
+- Esc (`` ` ``): un paso atrás
 - `c` nuevo contexto, `e` exportar a SD, `l` log continuo, `r` reiniciar sesión, `+`/`-` volumen
 
 Salir al launcher: Fn + `` ` `` (lo maneja el OS).

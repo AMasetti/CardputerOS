@@ -45,5 +45,8 @@
   },
   "tv-b-gone": {
     "lr": "solo `;` `.` para elegir región; `l` repite"
+  },
+  "compass": {
+    "back": "vistas cíclicas con Tab/m, sin niveles anidados; Del borra el punto elegido"
   }
 }

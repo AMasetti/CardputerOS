@@ -14,6 +14,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <Preferences.h>
 #include <esp_timer.h>
 
@@ -253,7 +254,7 @@ static void handleKeys()
         else start();
         return;
     }
-    if (st.del) {
+    if (keys::isBack(st)) {
         stop();
         return;
     }

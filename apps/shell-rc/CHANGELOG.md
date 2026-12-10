@@ -1,5 +1,8 @@
 # Changelog — Shell RC
 
+## 0.1.4
+- Teclas unificadas: Esc (`) vuelve/desconecta; Del ya no es atrás; lista con wrap y sin alias w/s (el manejo sigue con WASD).
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): car.drive, car.turbo, car.donut, car.battery.
 

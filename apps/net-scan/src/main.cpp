@@ -12,6 +12,7 @@
 //        r  scan again   c  channel chart (WiFi)   p  ports and name (host)   s  save report to SD
 
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <SD.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -651,7 +652,7 @@ static void handleKeys()
     if (!M5Cardputer.Keyboard.isChange() || !M5Cardputer.Keyboard.isPressed()) return;
     auto ks = M5Cardputer.Keyboard.keysState();
     dirty = true;
-    bool back = ks.del || hasChar(ks, '`');
+    bool back = keys::isBack(ks);
     if (back) {
         if (scanning && view == V_LIST) { scanning = false; return; }
         if (view != V_LIST) view = V_LIST;

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.4
+- Teclas unificadas: Esc (`) vuelve a la lista (antes Del/backspace).
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): robot.scan, robot.color, robot.drive, robot.sound.
 

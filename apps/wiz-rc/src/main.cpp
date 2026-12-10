@@ -16,6 +16,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -617,9 +618,9 @@ static void handleNetworks(const Keyboard_Class::KeysState &ks)
         return;
     }
     if (nets.empty()) return;
-    if (hasChar(ks, ";") && netSel > 0) netSel--;
-    if (hasChar(ks, ".") && netSel < (int)nets.size() - 1) netSel++;
-    if (ks.enter) {
+    keys::Nav nv = keys::nav(ks);
+    keys::moveCursor(nv, netSel, (int)nets.size());
+    if (nv == keys::OK) {
         ssid = nets[netSel].ssid;
         pass = "";
         notice = "";
@@ -635,7 +636,7 @@ static void handleNetworks(const Keyboard_Class::KeysState &ks)
 
 static void handleInput(const Keyboard_Class::KeysState &ks)
 {
-    if (ks.tab) {
+    if (keys::isBack(ks)) {  // Esc cancela, igual que en el OS
         screen = inputFor == InputFor::Password ? Screen::Networks : Screen::Bulbs;
         notice = "";
         return;
@@ -672,7 +673,7 @@ static void handleInput(const Keyboard_Class::KeysState &ks)
 
 static void handleBulbs(const Keyboard_Class::KeysState &ks)
 {
-    if (hasChar(ks, "wW") || ks.del) {
+    if (keys::isBack(ks)) {
         goNetworks();
         return;
     }
@@ -688,9 +689,9 @@ static void handleBulbs(const Keyboard_Class::KeysState &ks)
     }
     int rows = bulbs.size() + (bulbs.size() > 1 ? 1 : 0);
     if (!rows) return;
-    if (hasChar(ks, ";") && bulbSel > 0) bulbSel--;
-    if (hasChar(ks, ".") && bulbSel < rows - 1) bulbSel++;
-    if (ks.enter) {
+    keys::Nav nv = keys::nav(ks);
+    keys::moveCursor(nv, bulbSel, rows);
+    if (nv == keys::OK) {
         if (bulbs.size() > 1 && bulbSel == 0) {
             std::vector<IPAddress> all;
             for (auto &b : bulbs) all.push_back(b.ip);
@@ -704,7 +705,7 @@ static void handleBulbs(const Keyboard_Class::KeysState &ks)
 
 static void handleControl(const Keyboard_Class::KeysState &ks)
 {
-    if (ks.del) {
+    if (keys::isBack(ks)) {
         screen = Screen::Bulbs;
         heldDir = 0;
         startDiscovery();
@@ -756,7 +757,7 @@ static void handleKeys()
         dirty = true;
         switch (screen) {
             case Screen::Connecting:
-                if (ks.del) goNetworks();
+                if (keys::isBack(ks)) goNetworks();
                 break;
             case Screen::Networks: handleNetworks(ks); break;
             case Screen::Input: handleInput(ks); break;

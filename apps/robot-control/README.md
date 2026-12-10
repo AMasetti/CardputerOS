@@ -11,7 +11,7 @@ Bluetooth LE y por WiFi a la vez y lista lo que encuentra; enter conecta, **Fn +
 | Parrot Jumping Sumo | WiFi | red `JumpingSumo_…` | video, saltos, animaciones, posturas |
 
 ## Teclas comunes
-`;` `.` adelante/atrás (mantenidas) · `,` `/` girar · `-` `=` velocidad · `space` frena · `backspace` vuelve a la lista.
+`;` `.` adelante/atrás (mantenidas) · `,` `/` girar · `-` `=` velocidad · `space` frena · Esc (`` ` ``) vuelve a la lista.
 Soltar las teclas de manejo frena al robot. Cada driver muestra sus teclas propias en pantalla.
 
 * **Sphero (v1 y v2):** `1`-`8` color; `c` calibra (gira con `,` `/` hasta que el frente apunte donde quieras y enter); `s` duerme.

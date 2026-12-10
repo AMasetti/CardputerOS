@@ -1141,6 +1141,12 @@ static void onKey(char c, bool fn) {
         return;
     }
     if (c < 32 || c > 126) return;
+    if (c == '`') {  // Esc: sube un nivel (en el chat, raiz de la app, no hace nada)
+        if (screen == SCR_NODES) nodeDetail = false;
+        else if (screen == SCR_CONFIG && cfgEditing) cfgEditing = false;
+        needDraw = true;
+        return;
+    }
     if (screen == SCR_CHAT) {
         if (inputLen < (int)MAX_TEXT) { input[inputLen++] = c; input[inputLen] = 0; }
     } else if (screen == SCR_CONFIG && cfgEditing) {
@@ -1195,8 +1201,6 @@ static void onDelete() {
         input[inputLen] = 0;
     } else if (screen == SCR_CONFIG && cfgEditing && cfgBufLen) {
         cfgBuf[--cfgBufLen] = 0;
-    } else if (screen == SCR_NODES) {
-        nodeDetail = false;
     }
     needDraw = true;
 }

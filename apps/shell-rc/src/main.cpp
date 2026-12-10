@@ -18,6 +18,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
 #include <mbedtls/aes.h>
@@ -497,8 +498,8 @@ static bool hasChar(const Keyboard_Class::KeysState &ks, const char *chars)
 
 static void handlePickGen(const Keyboard_Class::KeysState &ks)
 {
-    if (hasChar(ks, ";w1")) gen = GEN_2024;
-    if (hasChar(ks, ".s2")) gen = GEN_2025;
+    if (hasChar(ks, ";1")) gen = GEN_2024;
+    if (hasChar(ks, ".2")) gen = GEN_2025;
     if (hasChar(ks, "12") || ks.enter) {
         prefs.putUChar("gen", gen);
         notice = "";
@@ -509,7 +510,7 @@ static void handlePickGen(const Keyboard_Class::KeysState &ks)
 
 static void handleList(const Keyboard_Class::KeysState &ks)
 {
-    if (ks.del || hasChar(ks, "`")) {
+    if (keys::isBack(ks)) {
         stopScan();
         screen = Screen::PickGen;
         return;
@@ -520,15 +521,15 @@ static void handleList(const Keyboard_Class::KeysState &ks)
         return;
     }
     if (cars.empty()) return;
-    if (hasChar(ks, ";w") && selected > 0) selected--;
-    if (hasChar(ks, ".s") && selected < (int)cars.size() - 1) selected++;
-    if (ks.enter && !connectTo(cars[selected])) startScan();
+    keys::Nav nv = keys::nav(ks);
+    keys::moveCursor(nv, selected, (int)cars.size());
+    if (nv == keys::OK && !connectTo(cars[selected])) startScan();
 }
 
 // Teclas de una sola vez en la pantalla de manejo (las de dirección se leen mantenidas).
 static void handleDrivingPress(const Keyboard_Class::KeysState &ks)
 {
-    if (ks.del || hasChar(ks, "`")) {
+    if (keys::isBack(ks)) {
         disconnectCar();
         return;
     }

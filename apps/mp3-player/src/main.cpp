@@ -17,6 +17,7 @@
 
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
@@ -1012,7 +1013,7 @@ static char seekKey = 0;
 static uint32_t seekStart = 0, seekLast = 0;
 static bool seeked = false;
 
-static bool isBack(char c) { return c == K_DEL || c == '`' || c == ','; }
+static bool isBack(char c) { return c == '`'; }  // Esc; Del solo borra texto
 
 static void moveSel(int d)
 {
@@ -1061,7 +1062,7 @@ static void modalKey(char c)
         break;
     case M::Confirm:
         if (c == K_ENTER || c == 'y' || c == 'Y') runModalAction();
-        else if (c == K_DEL || c == '`' || c == 'n' || c == 'N') modal = Modal();
+        else if (c == '`' || c == 'n' || c == 'N') modal = Modal();
         break;
     default: break;
     }
@@ -1131,7 +1132,7 @@ static void onPress(char raw)
             seekKey = c;
             seekStart = millis();
             seeked = false;
-        } else if (c == K_DEL || c == '`') {
+        } else if (c == '`') {
             goBack();
         } else if (c == K_ENTER && player::current() >= 0) {
             int al = lib::tracks[player::current()].album;

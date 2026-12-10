@@ -1,5 +1,8 @@
 # Changelog — WiZ RC
 
+## 0.1.4
+- Teclas unificadas: Esc (`) vuelve y cancela la entrada de texto (antes Del, w o Tab); Del solo borra; listas con wrap.
+
 ## 0.1.3
 - Intents (CardputerOS 0.7.0 and later, docs/intents.md): light.on, light.off, light.brightness, light.color, light.temp, light.scene, light.find.
 

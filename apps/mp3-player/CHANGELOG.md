@@ -1,5 +1,8 @@
 # Changelog — MP3 Player
 
+## 0.2.7
+- Teclas unificadas: Esc (`) es el único atrás; Del solo borra texto y `,` vuelve a ser izquierda.
+
 ## 0.2.6
 - No reinicia el sistema al abrir con música en la SD. Con la biblioteca por fin visible (0.2.5), la RAM no
   alcanzaba: canvas de pantalla completa (65 KB) + 48 KB reservados de entrada para los textos. Ahora la

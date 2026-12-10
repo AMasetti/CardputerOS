@@ -33,6 +33,7 @@
 //   +/-                   volumen master
 #include <cpos_intent.h>
 #include <M5Cardputer.h>
+#include <cpos_keys.h>
 #include <SD.h>
 #include <SPI.h>
 #include <vector>
@@ -698,13 +699,8 @@ void render()
 
 // --- Entrada -----------------------------------------------------------------------
 
-bool hasChar(const Keyboard_Class::KeysState &ks, const char *chars)
-{
-    for (char c : ks.word) {
-        if (strchr(chars, c)) return true;
-    }
-    return false;
-}
+using keys::has;
+bool hasChar(const Keyboard_Class::KeysState &ks, const char *chars) { return has(ks, chars); }
 
 void showToast(const String &msg, uint32_t durationMs = 2500)
 {
@@ -785,15 +781,9 @@ void handleKeyboard()
                 int maxIndex = static_cast<int>(n) - 1;
                 if (cursorIndex > maxIndex) cursorIndex = maxIndex;
                 if (cursorIndex < 0) cursorIndex = 0;
-                if (hasChar(ks, ";w") && cursorIndex > 0) {
-                    cursorIndex--;
-                    dirty = true;
-                }
-                if (hasChar(ks, ".s") && cursorIndex < maxIndex) {
-                    cursorIndex++;
-                    dirty = true;
-                }
-                if (ks.enter) {
+                keys::Nav nv = keys::nav(ks);
+                if (keys::moveCursor(nv, cursorIndex, maxIndex + 1)) dirty = true;
+                if (nv == keys::OK) {
                     if (cursorIndex < static_cast<int>(order.size())) {
                         const sightingstore::Record *r = sightingstore::byIndex(order[cursorIndex]);
                         if (r) {
@@ -818,12 +808,12 @@ void handleKeyboard()
             sightingstore::setTrusted(selectedFingerprint, !sightingstore::isTrusted(selectedFingerprint));
             dirty = true;
         }
-        if (ks.del) {
+        if (keys::isBack(ks)) {
             screen = Screen::List;
             dirty = true;
         }
     } else if (screen == Screen::Follow) {
-        if (ks.del) {
+        if (keys::isBack(ks)) {
             roomsweep::stop();
             screen = Screen::Detail; // se llegó al seguimiento desde Detail, se vuelve ahí
             dirty = true;

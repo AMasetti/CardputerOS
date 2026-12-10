@@ -9,7 +9,7 @@ Apaga (o prende) televisores por infrarrojo con los códigos del TV-B-Gone origi
 - Enter / Espacio: disparar / frenar
 - `;` `.`: región (NA, EU, ambas)
 - `l`: repetir la secuencia
-- Del o `` ` ``: frenar
+- Esc (`` ` ``): frenar
 
 Salir al launcher: Fn + `` ` `` (lo maneja el OS).
 
