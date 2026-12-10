@@ -754,6 +754,7 @@ static int nx_http_open(const char *url, uint32_t timeout_ms) {
     if (!c) return -3;
     int status = 0;
     for (int hop = 0; hop < 5; hop++) { /* follow redirects by hand: open/read does not */
+        if (a->exit_req) { esp_http_client_cleanup(c); return -2; } /* leaving the app: do not sit in more timeouts */
         if (esp_http_client_open(c, 0) != ESP_OK) { esp_http_client_cleanup(c); return -2; }
         esp_http_client_fetch_headers(c);
         status = esp_http_client_get_status_code(c);
