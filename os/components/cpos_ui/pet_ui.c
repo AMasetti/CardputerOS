@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "theme.h"
 #include "pet.h"
+#include "blitz.h"
 #include "pet_sprite.h"
 #include "esp_random.h"
 #include "nvs.h"
@@ -84,6 +85,8 @@ static void draw(int page, int chip, const char *say) {
     gfx_set_text_color(ui_cv, t->dim, 0, 0);
     gfx_draw_string(ui_cv, "Blitz.exe", SX + (PET_SPR_W * 2 + 4) / 2, SY + PET_SPR_H * 2 + 11);
 
+    gfx_set_text_color(ui_cv, t->acc, 0, 0);
+    gfx_draw_string(ui_cv, "enter: hablar", SX + (PET_SPR_W * 2 + 4) / 2, SY + PET_SPR_H * 2 + 28);
     if (page == P_PET) {
         gfx_set_font(ui_cv, CPOS_FONT_JP12);
         gfx_set_text_datum(ui_cv, 4);
@@ -189,6 +192,7 @@ void pet_screen(void) {
         else if (k == UI_LEFT) page = (page + P_COUNT - 1) % P_COUNT;
         else if (k == UI_UP && page == P_CHIPS) chip = (chip + PET_CHIPS - 1) % PET_CHIPS;
         else if (k == UI_DOWN && page == P_CHIPS) chip = (chip + 1) % PET_CHIPS;
+        else if (k == UI_ENTER) blitz_screen();
         else if (k == ' ') {
             pet_pick p = {PM_HAPPY, (int)(esp_random() % PE_COUNT)}; /* it comments on its own history */
             if (pick.mood == PM_HAPPY) p = pick;

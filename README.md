@@ -123,6 +123,13 @@ host and port checks, banners, BLE and mesh traffic, web requests and app runs. 
 needs changes; each kind of event has a cooldown so a loop cannot farm XP. The screen has the portrait with a phrase that
 depends on what you did since the last visit, the counters, and ten chips that open at milestones.
 
+**Talking to Blitz.** In the PET screen press **Enter** to chat with your own [Hermes Agent](https://hermes-agent.nousresearch.com)
+through the community [Hermes Gadget](https://github.com/Adolanium/hermes-gadget-sdk) plugin (text only, one WebSocket).
+On the computer that runs Hermes install the plugin (`hermes plugins install .../plugin --enable`, then `hermes gateway setup`),
+and on the device press `s` in the chat to enter the address (`ws://IP:8765/gadget`, or `wss://name.ts.net/gadget` through Tailscale Funnel)
+and the access token if you set one. The first connection prints a pairing command to approve on the Hermes computer.
+The device key is generated on the device and stays in its flash.
+
 **Appearance.** In **System > Appearance** pick a theme (Navy, Black, Graphite or Light) and an accent colour (cyan, yellow,
 green, orange, red, magenta, blue or white). The top bar of every screen and every app is solid in the accent colour, and
 apps built for OS 0.12.0 follow the same colours. The choice applies while you move through it, Enter saves and `` ` `` undoes.

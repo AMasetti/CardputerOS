@@ -52,6 +52,7 @@ void appearance_screen(void);
 
 /* PET (pet_ui.c): System > PET, Blitz.exe, which levels up with what apps do */
 void pet_screen(void);
+void blitz_screen(void); /* blitz_ui.c: chat with the Hermes Agent (Hermes Gadget plugin) */
 
 /* XIP lab (xip_ui.c): System > XIP lab */
 void xip_screen(void);
