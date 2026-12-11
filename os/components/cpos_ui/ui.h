@@ -50,7 +50,7 @@ int cpos_intent_os(const char *name, const char *args, char *value, size_t vmax)
 /* Appearance (theme_ui.c): System > Appearance, theme and accent colour */
 void appearance_screen(void);
 
-/* PET (pet_ui.c): System > PET, the NetNavi that levels up with what apps do */
+/* PET (pet_ui.c): System > PET, Blitz.exe, which levels up with what apps do */
 void pet_screen(void);
 
 /* XIP lab (xip_ui.c): System > XIP lab */

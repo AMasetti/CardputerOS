@@ -1,5 +1,5 @@
 /*
- * System > PET: a NetNavi (MegaMan.EXE) that levels up with what the apps do. The OS counts the events
+ * System > PET: Blitz.exe, a little robot that levels up with what the apps do. The OS counts the events
  * (pet.c / pet_core.h); this screen shows the level, the counters, the chips and what the PET has to say.
  * Keys: Tab or / next page, , previous, ; . move in Chips, Space another phrase, Esc back.
  */
@@ -82,7 +82,7 @@ static void draw(int page, int chip, const char *say) {
     gfx_set_font(ui_cv, CPOS_FONT_JP12);
     gfx_set_text_datum(ui_cv, 5);
     gfx_set_text_color(ui_cv, t->dim, 0, 0);
-    gfx_draw_string(ui_cv, "MegaMan.EXE", SX + (PET_SPR_W * 2 + 4) / 2, SY + PET_SPR_H * 2 + 11);
+    gfx_draw_string(ui_cv, "Blitz.exe", SX + (PET_SPR_W * 2 + 4) / 2, SY + PET_SPR_H * 2 + 11);
 
     if (page == P_PET) {
         gfx_set_font(ui_cv, CPOS_FONT_JP12);

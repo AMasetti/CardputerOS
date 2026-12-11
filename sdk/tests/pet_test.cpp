@@ -30,7 +30,7 @@ int main() {
     CHECK(pet_award(&w, &wc, PE_MESH, 0x00000100u) == 0);  // only 512 ms later across the wrap: cooling
     CHECK(pet_award(&w, &wc, PE_MESH, 0x00000500u) == 4);  // 1.5 s later: pays
     // titles and chips
-    CHECK(!strcmp(pet_title(1), "NetNavi") && !strcmp(pet_title(10), "Hacker") && !strcmp(pet_title(30), "Mega Navi"));
+    CHECK(!strcmp(pet_title(1), "Chispa") && !strcmp(pet_title(10), "Hacker") && !strcmp(pet_title(30), "Blitz Max"));
     uint32_t cnt[PE_COUNT] = {1, 0, 120, 0, 0, 0, 0, 0};
     CHECK(pet_chip_open(pet_chip_at(0), 1, cnt) && pet_chip_open(pet_chip_at(2), 1, cnt));
     CHECK(!pet_chip_open(pet_chip_at(1), 1, cnt));

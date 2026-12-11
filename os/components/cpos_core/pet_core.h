@@ -58,15 +58,15 @@ static inline uint32_t pet_award(pet_data *d, pet_clock *c, int kind, uint32_t n
     return gain;
 }
 
-/* ---- what the PET shows: titles, battle chips and phrases ---------------------------------- */
+/* ---- what the PET shows: titles, chips and phrases ---------------------------------- */
 static inline const char *pet_title(int level) {
-    if (level >= 30) return "Mega Navi";
-    if (level >= 25) return "Style Navi";
-    if (level >= 20) return "Elite Navi";
-    if (level >= 15) return "Net Saver";
+    if (level >= 30) return "Blitz Max";
+    if (level >= 25) return "Voltaje";
+    if (level >= 20) return "Elite";
+    if (level >= 15) return "Guardian";
     if (level >= 10) return "Hacker";
-    if (level >= 5) return "Net Agent";
-    return "NetNavi";
+    if (level >= 5) return "Agente";
+    return "Chispa";
 }
 
 static inline const char *pet_kind_name(int k) {
@@ -79,16 +79,16 @@ typedef struct { const char *name, *what; int8_t kind; uint16_t need; } pet_chip
 #define PET_CHIPS 10
 static inline const pet_chip *pet_chip_at(int i) {
     static const pet_chip c[PET_CHIPS] = {
-        {"Cannon", "Primer escaneo WiFi", PE_WIFI, 1},
-        {"AreaGrab", "Sondear 50 equipos", PE_HOST, 50},
-        {"Sword", "Revisar 100 puertos", PE_PORT, 100},
-        {"Recov10", "Abrir 20 apps", PE_APP, 20},
-        {"WideShot", "10 consultas web", PE_WEB, 10},
-        {"Invis", "Ver 50 senales BLE", PE_BLE, 50},
-        {"Barrier", "25 paquetes mesh", PE_MESH, 25},
-        {"ProgAdv", "Llegar al nivel 10", -1, 10},
-        {"MegaChip", "Llegar al nivel 20", -1, 20},
-        {"GigaChip", "Llegar al nivel 30", -1, 30},
+        {"Pulso", "Primer escaneo WiFi", PE_WIFI, 1},
+        {"Radar", "Sondear 50 equipos", PE_HOST, 50},
+        {"Llave", "Revisar 100 puertos", PE_PORT, 100},
+        {"Reboot", "Abrir 20 apps", PE_APP, 20},
+        {"Nube", "10 consultas web", PE_WEB, 10},
+        {"Sigilo", "Ver 50 senales BLE", PE_BLE, 50},
+        {"Escudo", "25 paquetes mesh", PE_MESH, 25},
+        {"Rayo", "Llegar al nivel 10", -1, 10},
+        {"Trueno", "Llegar al nivel 20", -1, 20},
+        {"Tormenta", "Llegar al nivel 30", -1, 30},
     };
     return &c[i < 0 ? 0 : i >= PET_CHIPS ? PET_CHIPS - 1 : i];
 }
@@ -120,7 +120,7 @@ static inline pet_pick pet_mood(int level_up, const uint32_t *delta) {
 
 /* rnd picks one of the variants so it does not repeat itself */
 static inline const char *pet_phrase(pet_pick p, uint32_t rnd) {
-    static const char *const bored[4] = {"Hace rato que no hacemos nada. Jack in?", "Conexion estable... y aburrida.",
+    static const char *const bored[4] = {"Hace rato que no hacemos nada. Conectamos?", "Conexion estable... y aburrida.",
                                          "Dame algo que escanear, operador.", "Sin virus a la vista. Por ahora."};
     static const char *const lvl[3] = {"Subi de nivel! Mi poder aumento!", "Nuevo nivel! Listo para mas datos.",
                                        "Upgrade completo, operador!"};

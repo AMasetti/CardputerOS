@@ -118,10 +118,10 @@ You can also copy `.elf` files to `/apps/` on the card yourself.
 **Uninstalling.** In the launcher, highlight an app and press **Del**: after you confirm, its `.elf` is deleted from the card
 (its saved data stays, and you can install it again from the store). It also removes files shown as "invalid file".
 
-**PET.** **PET** (press `p` anywhere on the launcher, or open System > PET) is a MegaMan.EXE NetNavi that levels up (1 to 30) with what you do on the device: WiFi scans,
+**PET.** The PET (press `p` anywhere on the launcher, or open System > PET) is Blitz.exe, a little robot that levels up (1 to 30) with what you do on the device: WiFi scans,
 host and port checks, banners, BLE and mesh traffic, web requests and app runs. The OS counts those calls itself, so no app
 needs changes; each kind of event has a cooldown so a loop cannot farm XP. The screen has the portrait with a phrase that
-depends on what you did since the last visit, the counters, and ten battle chips that open at milestones.
+depends on what you did since the last visit, the counters, and ten chips that open at milestones.
 
 **Appearance.** In **System > Appearance** pick a theme (Navy, Black, Graphite or Light) and an accent colour (cyan, yellow,
 green, orange, red, magenta, blue or white). The top bar of every screen and every app is solid in the accent colour, and
