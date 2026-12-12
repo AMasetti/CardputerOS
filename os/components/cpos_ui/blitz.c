@@ -298,6 +298,8 @@ static int parse_url(const char *url, int *tls, char *host, size_t hmax, int *po
     return 0;
 }
 
+static char s_http[48]; /* first line of the upgrade answer, for the error message */
+
 static int read_headers(void) {
     char h[512];
     size_t n = 0;
@@ -309,7 +311,11 @@ static int read_headers(void) {
         if (r == 0) continue;
         h[n++] = (char)c;
         h[n] = 0;
-        if (n >= 4 && !memcmp(h + n - 4, "\r\n\r\n", 4)) return strstr(h, " 101 ") ? 0 : -2;
+        if (n >= 4 && !memcmp(h + n - 4, "\r\n\r\n", 4)) {
+            size_t l = strcspn(h, "\r\n");
+            snprintf(s_http, sizeof s_http, "%.*s", (int)(l < sizeof s_http - 1 ? l : sizeof s_http - 1), h);
+            return strstr(h, " 101 ") ? 0 : -2;
+        }
     }
     return -1;
 }
@@ -350,8 +356,14 @@ int blitz_connect(void) {
         esp_tls_cfg_t cfg = {.crt_bundle_attach = esp_crt_bundle_attach, .timeout_ms = 8000};
         s_tls = esp_tls_init();
         if (!s_tls || esp_tls_conn_new_sync(host, (int)strlen(host), port, &cfg, s_tls) != 1) {
+            /* say why: the mbedtls code and certificate flags tell a clock, trust or network problem apart */
+            int code = 0, flags = 0;
+            esp_tls_error_handle_t eh = NULL;
+            if (s_tls && esp_tls_get_error_handle(s_tls, &eh) == ESP_OK && eh) { code = eh->esp_tls_error_code; flags = eh->esp_tls_flags; }
+            ESP_LOGW(TAG, "tls to %s:%d failed: code -0x%x flags 0x%x errno %d", host, port, (unsigned)-code, (unsigned)flags, errno);
             blitz_close();
-            snprintf(S.err, sizeof S.err, "No conecta (TLS) a %s", host);
+            snprintf(S.err, sizeof S.err, "TLS a %s fallo: err -0x%x fl 0x%x ram %uK%s", host, (unsigned)-code, (unsigned)flags,
+                     (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024), cpos_time_valid() ? "" : " HORA?");
             return -2;
         }
         esp_tls_get_conn_sockfd(s_tls, &s_fd);
@@ -381,15 +393,19 @@ int blitz_connect(void) {
     char key64[32], req[320];
     esp_fill_random(rk, 16);
     bl_b64_enc(rk, 16, key64, sizeof key64);
+    char hosth[80];
+    if ((tls && port == 443) || (!tls && port == 80)) snprintf(hosth, sizeof hosth, "%s", host);
+    else snprintf(hosth, sizeof hosth, "%s:%d", host, port);
     int rn = snprintf(req, sizeof req,
-                      "GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+                      "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
                       "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: hermes-gadget.v1\r\n\r\n",
-                      path, host, port, key64);
+                      path, hosth, key64);
     if (io_write((const uint8_t *)req, (size_t)rn) != 0) { blitz_close(); snprintf(S.err, sizeof S.err, "Se cayo al conectar"); return -2; }
     int hr = read_headers();
     if (hr != 0) {
         blitz_close();
-        snprintf(S.err, sizeof S.err, hr == -2 ? "El servidor no habla WebSocket (revisa la ruta /gadget)" : "El servidor no responde");
+        if (hr == -2) snprintf(S.err, sizeof S.err, "Sin WebSocket: %s (ruta?)", s_http);
+        else snprintf(S.err, sizeof S.err, "El servidor no responde");
         return -2;
     }
 
