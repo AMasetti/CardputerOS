@@ -145,7 +145,7 @@ void blitz_screen(void) {
     if (!blitz_configured()) {
         ui_message("Blitz", "Primero decime donde esta tu Hermes (ws://IP:8765/gadget).");
         server_settings();
-        if (!blitz_configured()) return;
+        if (!blitz_configured()) { ui_message("Blitz", "No quedo guardada la direccion del servidor."); return; }
     }
     connect_now();
     char hint[64];

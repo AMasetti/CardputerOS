@@ -77,9 +77,15 @@ void blitz_config_set(const char *url, const char *token) {
 }
 
 int blitz_configured(void) {
-    char u[8];
-    blitz_config_get(u, sizeof u, NULL, 0);
-    return u[0] != 0;
+    /* ask NVS for the stored length only: a short buffer would make a long address look missing */
+    nvs_handle_t h;
+    size_t n = 0;
+    int ok = 0;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        ok = nvs_get_str(h, "bl_url", NULL, &n) == ESP_OK && n > 1;
+        nvs_close(h);
+    }
+    return ok;
 }
 
 static void load_key(void) {
